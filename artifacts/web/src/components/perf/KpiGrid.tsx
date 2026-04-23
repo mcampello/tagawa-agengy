@@ -14,6 +14,19 @@ type KpiDef = {
   inverseGood?: boolean;
 };
 
+function renderValue(formatted: string) {
+  // Render currency prefix (R$) one notch smaller than the number itself so
+  // long values like "R$ 171.166,00" don't visually dominate the card.
+  const m = formatted.match(/^(R\$)\s*(.*)$/);
+  if (!m) return formatted;
+  return (
+    <>
+      <span className="text-[0.7em] font-normal mr-1 text-[var(--fg-2)]">{m[1]}</span>
+      {m[2]}
+    </>
+  );
+}
+
 export default function KpiGrid({ kpis }: KpiGridProps) {
   const renderKpi = ({ label, kpi, format, inverseGood = false }: KpiDef) => {
     const isUp = kpi.deltaPct != null && kpi.deltaPct > 0;
@@ -34,7 +47,7 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
           <div className="eyebrow mb-3 text-[var(--fg-3)]">{label}</div>
           <div className="flex items-baseline gap-2 min-w-0">
             <span className="block w-full text-[18px] sm:text-[20px] lg:text-[22px] font-medium tracking-tight tabular-nums leading-none truncate">
-              {format(kpi.current)}
+              {renderValue(format(kpi.current))}
             </span>
           </div>
           <div className="mt-3 flex items-center gap-1.5 text-xs">
