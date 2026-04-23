@@ -33,7 +33,7 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
         <CardContent className="p-5">
           <div className="eyebrow mb-3 text-[var(--fg-3)]">{label}</div>
           <div className="flex items-baseline gap-2">
-            <span className="text-[26px] font-serif font-medium tracking-tight tabular-nums leading-none">
+            <span className="text-[20px] sm:text-[22px] lg:text-[26px] font-serif font-medium tracking-tight tabular-nums leading-none">
               {format(kpi.current)}
             </span>
           </div>

@@ -324,7 +324,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         {rightEntry && (
           <>
             <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[var(--stroke-1)]">
-              <h2 className="font-serif text-lg text-[var(--fg-1)] truncate">{rightEntry.title}</h2>
+              <h2 className="text-sm font-medium uppercase tracking-[0.12em] text-[var(--fg-2)] truncate">{rightEntry.title}</h2>
               <button
                 type="button"
                 onClick={closeRight}
