@@ -66,7 +66,7 @@ export default function Products() {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink href="/clientes">Clientes</BreadcrumbLink>
+            <BreadcrumbLink asChild><Link href="/clientes">Clientes</Link></BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="font-serif" />
           <BreadcrumbItem>

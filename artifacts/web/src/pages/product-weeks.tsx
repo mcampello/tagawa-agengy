@@ -1,5 +1,5 @@
 import { useGetProduct, useListWeeks, useUpdateWeekStatus, getListWeeksQueryKey, getGetProductQueryKey, type WeekStatus } from "@workspace/api-client-react";
-import { useRoute } from "wouter";
+import { Link, useRoute } from "wouter";
 import { Loader2 } from "lucide-react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator, BreadcrumbPage } from "@/components/ui/breadcrumb";
 import { formatWeek } from "@/lib/format";
@@ -62,7 +62,7 @@ export default function ProductWeeks() {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink href={`/produtos/${productId}`}>Painel</BreadcrumbLink>
+            <BreadcrumbLink asChild><Link href={`/produtos/${productId}`}>Painel</Link></BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="font-serif" />
           <BreadcrumbItem>

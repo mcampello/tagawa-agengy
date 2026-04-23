@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from "react";
-import { useRoute, useLocation } from "wouter";
+import { Link, useRoute, useLocation } from "wouter";
 import {
   useGetProduct, useListCampaigns, useListCampaignMappings, useCreateImport,
   getGetProductQueryKey, getListCampaignsQueryKey, getListCampaignMappingsQueryKey,
@@ -175,7 +175,7 @@ export default function ProductImport() {
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
-            <BreadcrumbLink href={`/produtos/${productId}`}>Painel</BreadcrumbLink>
+            <BreadcrumbLink asChild><Link href={`/produtos/${productId}`}>Painel</Link></BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="font-serif" />
           <BreadcrumbItem>

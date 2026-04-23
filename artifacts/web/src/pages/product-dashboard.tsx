@@ -1,5 +1,5 @@
 import { useGetProduct, useListWeeks, useGetPerformance, useListAlerts, usePersistAlerts, getGetProductQueryKey, getListWeeksQueryKey, getGetPerformanceQueryKey } from "@workspace/api-client-react";
-import { useRoute } from "wouter";
+import { Link, useRoute } from "wouter";
 import { useState, useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { formatWeek } from "@/lib/format";
@@ -63,11 +63,11 @@ export default function ProductDashboard() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                <BreadcrumbLink href="/clientes">Clientes</BreadcrumbLink>
+                <BreadcrumbLink asChild><Link href="/clientes">Clientes</Link></BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="font-serif" />
               <BreadcrumbItem>
-                <BreadcrumbLink href={`/clientes/${product?.clientId}/produtos`}>{product?.clientName || '...'}</BreadcrumbLink>
+                <BreadcrumbLink asChild><Link href={`/clientes/${product?.clientId}/produtos`}>{product?.clientName || '...'}</Link></BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="font-serif" />
               <BreadcrumbItem>
