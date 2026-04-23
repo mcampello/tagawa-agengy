@@ -32,8 +32,8 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
       <Card key={label} className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
         <CardContent className="p-5">
           <div className="eyebrow mb-3 text-[var(--fg-3)]">{label}</div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-[20px] sm:text-[22px] lg:text-[26px] font-medium tracking-tight tabular-nums leading-none">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <span className="block w-full text-[18px] sm:text-[20px] lg:text-[22px] font-medium tracking-tight tabular-nums leading-none truncate">
               {format(kpi.current)}
             </span>
           </div>
