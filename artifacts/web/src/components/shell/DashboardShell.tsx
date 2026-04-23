@@ -6,10 +6,11 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  useListClients, useListProducts, useListWeeks,
+  useListClients, useListProducts, listWeeks,
   getListClientsQueryKey, getListProductsQueryKey, getListWeeksQueryKey,
 } from "@workspace/api-client-react";
 import type { Client, Product, Week } from "@workspace/api-client-react";
+import { useQueries } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 // Backend taxonomy: pendente | importada | sem_veiculacao
@@ -31,8 +32,21 @@ function statusLabel(s: string): string {
   return s;
 }
 
-function ClientNode({ client, products, activeProductId }: { client: Client; products: Product[]; activeProductId: string | null }) {
-  const childProducts = products.filter((p) => p.clientId === client.id);
+function ClientNode({ client, products, weeksByProduct, activeProductId }: { client: Client; products: Product[]; weeksByProduct: Record<string, Week[]>; activeProductId: string | null }) {
+  const childProducts = useMemo(() => {
+    const list = products.filter((p) => p.clientId === client.id);
+    // Sort by criticality (most pendente weeks first), tie-break by name.
+    return list.slice().sort((a, b) => {
+      const wa = weeksByProduct[a.id] ?? [];
+      const wb = weeksByProduct[b.id] ?? [];
+      const score = (ws: Week[]) =>
+        ws.reduce((acc, w) => acc + (w.status === "pendente" ? 2 : w.status === "sem_veiculacao" ? 1 : 0), 0);
+      const sa = score(wa);
+      const sb = score(wb);
+      if (sa !== sb) return sb - sa;
+      return a.name.localeCompare(b.name, "pt-BR");
+    });
+  }, [products, client.id, weeksByProduct]);
   const containsActive = childProducts.some((p) => p.id === activeProductId);
   const [open, setOpen] = useState<boolean>(containsActive);
   const Icon = open ? FolderOpen : Folder;
@@ -52,7 +66,7 @@ function ClientNode({ client, products, activeProductId }: { client: Client; pro
       {open && childProducts.length > 0 && (
         <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--stroke-1)] pl-2">
           {childProducts.map((p) => (
-            <ProductNode key={p.id} product={p} active={p.id === activeProductId} />
+            <ProductNode key={p.id} product={p} weeks={weeksByProduct[p.id] ?? []} active={p.id === activeProductId} />
           ))}
         </ul>
       )}
@@ -60,14 +74,8 @@ function ClientNode({ client, products, activeProductId }: { client: Client; pro
   );
 }
 
-function ProductNode({ product, active }: { product: Product; active: boolean }) {
-  const { data: weeks } = useListWeeks(
-    { productId: product.id },
-    { query: { queryKey: getListWeeksQueryKey({ productId: product.id }) } },
-  );
-
+function ProductNode({ product, weeks, active }: { product: Product; weeks: Week[]; active: boolean }) {
   const sortedWeeks = useMemo(() => {
-    if (!weeks) return [] as Week[];
     return [...weeks].sort((a, b) => {
       const pa = STATUS_PRIORITY[a.status] ?? 9;
       const pb = STATUS_PRIORITY[b.status] ?? 9;
@@ -126,10 +134,42 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { data: clients } = useListClients({ query: { queryKey: getListClientsQueryKey() } });
   const { data: products } = useListProducts(undefined, { query: { queryKey: getListProductsQueryKey() } });
 
+  const productList = useMemo(() => products ?? [], [products]);
+
+  const weekQueries = useQueries({
+    queries: productList.map((p) => ({
+      queryKey: getListWeeksQueryKey({ productId: p.id }),
+      queryFn: () => listWeeks({ productId: p.id }),
+      staleTime: 30_000,
+    })),
+  });
+
+  const weeksByProduct = useMemo(() => {
+    const map: Record<string, Week[]> = {};
+    productList.forEach((p, i) => {
+      const data = weekQueries[i]?.data;
+      if (Array.isArray(data)) map[p.id] = data;
+    });
+    return map;
+  }, [productList, weekQueries]);
+
   const sortedClients = useMemo(() => {
     if (!clients) return [] as Client[];
-    return [...clients].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-  }, [clients]);
+    // Sort clients by aggregate criticality across their products, then name.
+    const score = (clientId: string) =>
+      productList
+        .filter((p) => p.clientId === clientId)
+        .reduce((acc, p) => {
+          const ws = weeksByProduct[p.id] ?? [];
+          return acc + ws.reduce((a, w) => a + (w.status === "pendente" ? 2 : w.status === "sem_veiculacao" ? 1 : 0), 0);
+        }, 0);
+    return [...clients].sort((a, b) => {
+      const sa = score(a.id);
+      const sb = score(b.id);
+      if (sa !== sb) return sb - sa;
+      return a.name.localeCompare(b.name, "pt-BR");
+    });
+  }, [clients, productList, weeksByProduct]);
 
   return (
     <div className="min-h-[100dvh] flex w-full bg-[var(--bg-1)] text-[var(--fg-1)]">
@@ -168,7 +208,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             ) : (
               <ul className="space-y-0.5">
                 {sortedClients.map((c) => (
-                  <ClientNode key={c.id} client={c} products={products} activeProductId={productId} />
+                  <ClientNode key={c.id} client={c} products={products} weeksByProduct={weeksByProduct} activeProductId={productId} />
                 ))}
               </ul>
             )}

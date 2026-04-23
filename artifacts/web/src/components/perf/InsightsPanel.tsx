@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useGenerateAutoInsights, useChatInsights } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,22 @@ export default function InsightsPanel({ productId, weekId, contextData }: Insigh
       }
     });
   };
+
+  // Auto-generate insights once per (productId, weekId) when the panel mounts
+  // or when the user navigates to a different week. Manual regenerate remains
+  // available via the button.
+  const triggeredKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!productId || !weekId) return;
+    const key = `${productId}::${weekId}`;
+    if (triggeredKeyRef.current === key) return;
+    triggeredKeyRef.current = key;
+    autoInsights.reset();
+    autoInsights.mutate({
+      data: { productId, weekId, context: JSON.stringify(contextData) },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId, weekId]);
 
   const handleSendChat = () => {
     if (!chatInput.trim() || chatInsights.isPending) return;
@@ -76,16 +92,25 @@ export default function InsightsPanel({ productId, weekId, contextData }: Insigh
                   </div>
                 ))}
               </div>
+            ) : autoInsights.isPending ? (
+              <div className="flex items-center justify-center py-12 text-sm text-[var(--fg-3)]">
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Gerando insights...
+              </div>
             ) : (
               <div className="text-center py-8">
-                <p className="text-sm text-[var(--fg-3)] mb-4">Gere insights automáticos baseados nos dados desta semana.</p>
-                <Button 
-                  onClick={handleGenerateAuto} 
+                <p className="text-sm text-[var(--fg-3)] mb-4">
+                  {autoInsights.isError
+                    ? "Não foi possível gerar insights automaticamente."
+                    : "Sem insights disponíveis para esta semana."}
+                </p>
+                <Button
+                  onClick={handleGenerateAuto}
                   disabled={autoInsights.isPending}
                   className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white"
                 >
-                  {autoInsights.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
-                  Gerar Insights
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  Regenerar
                 </Button>
               </div>
             )}

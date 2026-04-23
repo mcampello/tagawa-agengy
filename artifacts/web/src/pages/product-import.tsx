@@ -116,6 +116,24 @@ export default function ProductImport() {
   const handleSubmit = async (overwrite = false) => {
     if (!parseResult) return;
 
+    // Block submission if the parser could not resolve the week or period.
+    // We refuse to silently fall back to today / week 1 because that would
+    // create incorrect imports the analyst would have to fix later.
+    const missing: string[] = [];
+    if (parseResult.isoWeek == null || parseResult.year == null) missing.push("semana ISO");
+    if (!parseResult.weekStart || !parseResult.weekEnd) missing.push("intervalo da semana");
+    if (!parseResult.periodStart || !parseResult.periodEnd) missing.push("período do CSV");
+    if (missing.length > 0) {
+      toast({
+        title: "Não foi possível identificar a semana",
+        description:
+          "O CSV não trouxe " + missing.join(", ") +
+          ". Ajuste o arquivo (inclua colunas de data) e reimporte.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const bindingsArray: CampaignBinding[] = Object.entries(bindings).map(([raw, conf]) => ({
       campaignNameRaw: raw,
       createIfMissing: conf.createIfMissing,
@@ -123,17 +141,16 @@ export default function ProductImport() {
     }));
 
     try {
-      const today = new Date().toISOString().split("T")[0];
       await createImport.mutateAsync({
         data: {
           productId,
           platform: parseResult.platform,
-          isoWeek: parseResult.isoWeek ?? 1,
-          year: parseResult.year ?? new Date().getFullYear(),
-          weekStart: parseResult.weekStart ?? today,
-          weekEnd: parseResult.weekEnd ?? today,
-          periodStart: parseResult.periodStart ?? today,
-          periodEnd: parseResult.periodEnd ?? today,
+          isoWeek: parseResult.isoWeek!,
+          year: parseResult.year!,
+          weekStart: parseResult.weekStart!,
+          weekEnd: parseResult.weekEnd!,
+          periodStart: parseResult.periodStart!,
+          periodEnd: parseResult.periodEnd!,
           overwrite,
           bindings: bindingsArray,
           records: parseResult.records as NormalizedRecord[],

@@ -34,6 +34,17 @@ paths:
     get:
       operationId: getCurrentAuthUser
       tags: [auth]
+      summary: Get current authenticated user (legacy alias of /auth/me)
+      responses:
+        "200":
+          description: Current user (or null if not authenticated)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetCurrentAuthUserResponse" }
+  /auth/me:
+    get:
+      operationId: getAuthMe
+      tags: [auth]
       summary: Get current authenticated user
       responses:
         "200":
@@ -41,6 +52,14 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GetCurrentAuthUserResponse" }
+  /auth/logout:
+    get:
+      operationId: authLogout
+      tags: [auth]
+      summary: Log out and end the OIDC session
+      responses:
+        "302":
+          description: Redirect to identity provider end-session endpoint
 
   /clients:
     get:

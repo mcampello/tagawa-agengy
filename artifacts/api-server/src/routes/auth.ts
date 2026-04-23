@@ -70,13 +70,15 @@ async function upsertUser(claims: Record<string, unknown>) {
   return user;
 }
 
-router.get("/auth/user", (req: Request, res: Response) => {
+const meHandler = (req: Request, res: Response) => {
   res.json(
     GetCurrentAuthUserResponse.parse({
       user: req.isAuthenticated() ? req.user : null,
     }),
   );
-});
+};
+router.get("/auth/user", meHandler);
+router.get("/auth/me", meHandler);
 
 router.get("/login", async (req: Request, res: Response) => {
   const config = await getOidcConfig();
@@ -170,7 +172,7 @@ router.get("/callback", async (req: Request, res: Response) => {
   res.redirect(returnTo);
 });
 
-router.get("/logout", async (req: Request, res: Response) => {
+const logoutHandler = async (req: Request, res: Response) => {
   const config = await getOidcConfig();
   const origin = getOrigin(req);
   const sid = getSessionId(req);
@@ -181,6 +183,8 @@ router.get("/logout", async (req: Request, res: Response) => {
     post_logout_redirect_uri: origin,
   });
   res.redirect(endSessionUrl.href);
-});
+};
+router.get("/logout", logoutHandler);
+router.get("/auth/logout", logoutHandler);
 
 export default router;
