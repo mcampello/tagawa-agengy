@@ -247,16 +247,18 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        <div className="p-4 border-t border-[var(--stroke-1)]">
-          <div className="flex items-center justify-between px-2">
-            <div className="flex flex-col overflow-hidden">
-              <span className="text-sm font-medium truncate">{user?.firstName} {user?.lastName}</span>
-              <span className="text-xs text-[var(--fg-3)] truncate">{user?.email}</span>
-            </div>
-            <Button variant="ghost" size="icon" onClick={logout} className="shrink-0 text-[var(--fg-3)] hover:text-[var(--tg-red)]">
-              <LogOut className="w-4 h-4" />
-            </Button>
+        <div className="p-4 border-t border-[var(--stroke-1)] space-y-3">
+          <div className="px-2">
+            <div className="text-xs text-[var(--fg-3)] truncate">{user?.email}</div>
           </div>
+          <Button
+            variant="ghost"
+            onClick={() => { void logout(); }}
+            className="w-full justify-start text-[var(--fg-2)] hover:text-[var(--tg-red)]"
+          >
+            <LogOut className="w-4 h-4 mr-2" />
+            Sair
+          </Button>
         </div>
       </aside>
 

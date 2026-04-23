@@ -1,35 +1,45 @@
-import { useState, useEffect, useCallback } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { AuthUser } from "@workspace/api-client-react";
 
 export type { AuthUser };
 
-interface AuthState {
+export interface AuthState {
   user: AuthUser | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: () => void;
-  logout: () => void;
+  login: (email: string, password: string) => Promise<void>;
+  devLogin: () => Promise<void>;
+  logout: () => Promise<void>;
 }
 
-function getBaseUrl(): string {
-  const env = (import.meta as unknown as { env?: { BASE_URL?: string } }).env;
-  return env?.BASE_URL ?? "/";
+const AuthContext = createContext<AuthState | null>(null);
+
+async function fetchCurrentUser(): Promise<AuthUser | null> {
+  const res = await fetch("/api/auth/user", { credentials: "include" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = (await res.json()) as { user: AuthUser | null };
+  return data.user ?? null;
 }
 
-export function useAuth(): AuthState {
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/user", { credentials: "include" })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json() as Promise<{ user: AuthUser | null }>;
-      })
-      .then((data) => {
+    fetchCurrentUser()
+      .then((u) => {
         if (!cancelled) {
-          setUser(data.user ?? null);
+          setUser(u);
           setIsLoading(false);
         }
       })
@@ -39,17 +49,74 @@ export function useAuth(): AuthState {
           setIsLoading(false);
         }
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const login = useCallback(() => {
-    const base = getBaseUrl().replace(/\/+$/, "") || "/";
-    window.location.href = `/api/login?returnTo=${encodeURIComponent(base)}`;
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) {
+      let message = "Não foi possível entrar.";
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data?.error) message = data.error;
+      } catch {
+        /* ignore */
+      }
+      throw new Error(message);
+    }
+    const data = (await res.json()) as { user: AuthUser | null };
+    setUser(data.user ?? null);
   }, []);
 
-  const logout = useCallback(() => {
-    window.location.href = "/api/logout";
+  const devLogin = useCallback(async () => {
+    const res = await fetch("/api/auth/dev-login", {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) {
+      let message = "Login automático indisponível.";
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data?.error) message = data.error;
+      } catch {
+        /* ignore */
+      }
+      throw new Error(message);
+    }
+    const data = (await res.json()) as { user: AuthUser | null };
+    setUser(data.user ?? null);
   }, []);
 
-  return { user, isLoading, isAuthenticated: !!user, login, logout };
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } finally {
+      setUser(null);
+    }
+  }, []);
+
+  const value = useMemo<AuthState>(
+    () => ({ user, isLoading, isAuthenticated: !!user, login, devLogin, logout }),
+    [user, isLoading, login, devLogin, logout],
+  );
+
+  return createElement(AuthContext.Provider, { value }, children);
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth must be used inside <AuthProvider>");
+  }
+  return ctx;
 }
