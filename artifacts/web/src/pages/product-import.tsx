@@ -1,7 +1,10 @@
 import { useState, useCallback, useRef } from "react";
 import { useRoute, useLocation } from "wouter";
-import { useGetProduct, useListWeeks, useListCampaigns, useListCampaignMappings, useCreateImport, getGetProductQueryKey, getListCampaignsQueryKey, getListCampaignMappingsQueryKey } from "@workspace/api-client-react";
-import { Loader2, Upload, ChevronRight, Check, AlertCircle } from "lucide-react";
+import {
+  useGetProduct, useListCampaigns, useListCampaignMappings, useCreateImport,
+  getGetProductQueryKey, getListCampaignsQueryKey, getListCampaignMappingsQueryKey,
+} from "@workspace/api-client-react";
+import { Loader2, Upload, Check, AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator, BreadcrumbPage } from "@/components/ui/breadcrumb";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,6 +14,35 @@ import type { NormalizedRecord, CampaignBinding } from "@workspace/api-client-re
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+
+interface BindingState {
+  createIfMissing: boolean;
+  campaignId: string | null;
+}
+
+interface ApiError {
+  status?: number;
+  message?: string;
+  data?: { conflict?: boolean; existingImportId?: string };
+}
+
+function decodeFile(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  // strip UTF-8 BOM
+  let start = 0;
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) start = 3;
+  const utf8 = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(start));
+  // fallback Latin-1 (windows-1252) when replacement chars appear (often from Excel exports)
+  if (utf8.indexOf("\uFFFD") !== -1) {
+    try {
+      const latin = new TextDecoder("windows-1252", { fatal: false }).decode(bytes.subarray(start));
+      return latin;
+    } catch {
+      return utf8;
+    }
+  }
+  return utf8;
+}
 
 export default function ProductImport() {
   const [, params] = useRoute("/produtos/:productId/importar");
@@ -24,10 +56,11 @@ export default function ProductImport() {
   const createImport = useCreateImport();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [parseResult, setParseResult] = useState<any | null>(null);
+  const [parseResult, setParseResult] = useState<ParseResult | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [bindings, setBindings] = useState<Record<string, { createIfMissing: boolean, campaignId: string | null }>>({});
+  const [bindings, setBindings] = useState<Record<string, BindingState>>({});
+  const [conflictId, setConflictId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processFile = useCallback((file: File) => {
@@ -38,11 +71,12 @@ export default function ProductImport() {
     setIsParsing(true);
     const reader = new FileReader();
     reader.onload = (e) => {
-      const text = e.target?.result as string;
       try {
+        const buffer = e.target?.result as ArrayBuffer;
+        const text = decodeFile(buffer);
         const result = parseCsv(text);
         setParseResult(result);
-        const newBindings: typeof bindings = {};
+        const newBindings: Record<string, BindingState> = {};
         result.uniqueCampaigns.forEach((rawName: string) => {
           const mapping = mappings?.find((m) => m.campaignNameRaw === rawName && m.platform === result.platform);
           if (mapping) newBindings[rawName] = { createIfMissing: false, campaignId: mapping.campaignId };
@@ -56,7 +90,7 @@ export default function ProductImport() {
         setIsParsing(false);
       }
     };
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
   }, [mappings, toast]);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,46 +107,48 @@ export default function ProductImport() {
 
   const handleBindingChange = (rawName: string, value: string) => {
     if (value === "create_new") {
-      setBindings(prev => ({ ...prev, [rawName]: { createIfMissing: true, campaignId: null } }));
+      setBindings((prev) => ({ ...prev, [rawName]: { createIfMissing: true, campaignId: null } }));
     } else {
-      setBindings(prev => ({ ...prev, [rawName]: { createIfMissing: false, campaignId: value } }));
+      setBindings((prev) => ({ ...prev, [rawName]: { createIfMissing: false, campaignId: value } }));
     }
   };
 
   const handleSubmit = async (overwrite = false) => {
     if (!parseResult) return;
-    
+
     const bindingsArray: CampaignBinding[] = Object.entries(bindings).map(([raw, conf]) => ({
       campaignNameRaw: raw,
       createIfMissing: conf.createIfMissing,
-      campaignId: conf.campaignId
+      campaignId: conf.campaignId,
     }));
 
     try {
+      const today = new Date().toISOString().split("T")[0];
       await createImport.mutateAsync({
         data: {
           productId,
           platform: parseResult.platform,
-          isoWeek: parseResult.isoWeek || 1,
-          year: parseResult.year || new Date().getFullYear(),
-          weekStart: parseResult.weekStart || new Date().toISOString().split('T')[0],
-          weekEnd: parseResult.weekEnd || new Date().toISOString().split('T')[0],
-          periodStart: parseResult.periodStart || new Date().toISOString().split('T')[0],
-          periodEnd: parseResult.periodEnd || new Date().toISOString().split('T')[0],
+          isoWeek: parseResult.isoWeek ?? 1,
+          year: parseResult.year ?? new Date().getFullYear(),
+          weekStart: parseResult.weekStart ?? today,
+          weekEnd: parseResult.weekEnd ?? today,
+          periodStart: parseResult.periodStart ?? today,
+          periodEnd: parseResult.periodEnd ?? today,
           overwrite,
           bindings: bindingsArray,
-          records: parseResult.records as NormalizedRecord[]
-        }
+          records: parseResult.records as NormalizedRecord[],
+        },
       });
       toast({ title: "Importação concluída", description: "Dados carregados com sucesso." });
       setLocation(`/produtos/${productId}`);
-    } catch (error: any) {
-      if (error?.status === 409) {
-        if (confirm("Já existem dados para esta semana e plataforma. Deseja sobrescrever?")) {
-          handleSubmit(true);
-        }
+    } catch (error) {
+      const err = error as ApiError;
+      const conflictExisting = err?.status === 409 ? (err.data?.existingImportId ?? "anterior") : null;
+      if (conflictExisting) {
+        setConflictId(conflictExisting);
+        setStep(3);
       } else {
-        toast({ title: "Erro na importação", description: error?.message || "Erro desconhecido.", variant: "destructive" });
+        toast({ title: "Erro na importação", description: err?.message || "Erro desconhecido.", variant: "destructive" });
       }
     }
   };
@@ -132,7 +168,7 @@ export default function ProductImport() {
       </Breadcrumb>
 
       <header>
-        <h1 className="h1">Importar Dados</h1>
+        <h1 className="h1">Importar Dados {product ? `— ${product.name}` : ""}</h1>
         <p className="lead mt-2">Carregue um arquivo CSV exportado da plataforma de mídia.</p>
       </header>
 
@@ -146,17 +182,11 @@ export default function ProductImport() {
         >
           <Upload className="w-8 h-8 text-[var(--fg-4)] mx-auto mb-4" />
           <h3 className="text-lg font-medium mb-2">{isDragging ? "Solte para carregar" : "Arraste e solte seu CSV aqui"}</h3>
-          <p className="text-[var(--fg-3)] mb-6 text-sm">Suporta Meta Ads, Google Ads e TikTok Ads.</p>
+          <p className="text-[var(--fg-3)] mb-6 text-sm">Suporta Meta Ads, Google Ads e TikTok Ads. Codificação UTF-8 ou Latin-1.</p>
           <Button variant="outline" type="button" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
             Procurar Arquivo
           </Button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
+          <input ref={fileInputRef} type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
           {isParsing && <div className="absolute inset-0 bg-[var(--bg-1)]/50 flex items-center justify-center rounded-lg backdrop-blur-sm"><Loader2 className="w-6 h-6 animate-spin text-[var(--tg-red)]" /></div>}
         </div>
       )}
@@ -166,7 +196,7 @@ export default function ProductImport() {
           <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
             <CardContent className="p-6 space-y-4">
               <h3 className="font-serif text-xl">Confirme os Detalhes</h3>
-              
+
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
                 <div>
                   <div className="text-sm text-[var(--fg-3)] mb-1">Plataforma</div>
@@ -185,7 +215,7 @@ export default function ProductImport() {
                   <div className="font-medium">{parseResult.records.length} registros</div>
                 </div>
               </div>
-              
+
               <div>
                 <div className="text-sm text-[var(--fg-3)] mb-2 mt-2">Prévia (primeiras 5 linhas)</div>
                 <div className="overflow-x-auto rounded-md border border-[var(--stroke-1)]">
@@ -201,7 +231,7 @@ export default function ProductImport() {
                       </tr>
                     </thead>
                     <tbody>
-                      {parseResult.records.slice(0, 5).map((r: any, i: number) => (
+                      {parseResult.records.slice(0, 5).map((r, i) => (
                         <tr key={i} className="border-t border-[var(--stroke-1)]">
                           <td className="px-3 py-2 truncate max-w-[260px]" title={r.campaignNameRaw}>{r.campaignNameRaw}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{(r.spend ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
@@ -216,11 +246,11 @@ export default function ProductImport() {
                 </div>
               </div>
 
-              {parseResult.warnings?.length > 0 && (
+              {parseResult.warnings && parseResult.warnings.length > 0 && (
                 <div className="mt-4 p-4 bg-[var(--tg-accent-gold)]/10 text-[var(--tg-accent-gold)] rounded-md flex gap-2 text-sm border border-[var(--tg-accent-gold)]/20">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
-                    {parseResult.warnings.map((w: string, i: number) => <div key={i}>{w}</div>)}
+                    {parseResult.warnings.map((w, i) => <div key={i}>{w}</div>)}
                   </div>
                 </div>
               )}
@@ -244,8 +274,8 @@ export default function ProductImport() {
                     <div key={campName} className="flex flex-col md:flex-row md:items-center gap-4 p-4 border border-[var(--stroke-1)] rounded-md bg-[var(--bg-1)]">
                       <div className="flex-1 overflow-hidden">
                         <div className="font-medium text-sm line-clamp-1" title={campName}>{campName}</div>
-                        <div className="flex gap-1 mt-2">
-                          {tags.slice(0, 3).map((t, i) => (
+                        <div className="flex gap-1 mt-2 flex-wrap">
+                          {tags.slice(0, 5).map((t, i) => (
                             <span key={i} className="text-[10px] px-1.5 py-0 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red)]">
                               {t.category}: {t.value}
                             </span>
@@ -259,7 +289,7 @@ export default function ProductImport() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="create_new" className="font-medium text-[var(--tg-red)]">+ Criar Nova Campanha</SelectItem>
-                            {existingCampaigns?.filter(c => c.platform === parseResult.platform).map(c => (
+                            {existingCampaigns?.filter((c) => c.platform === parseResult.platform).map((c) => (
                               <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                             ))}
                           </SelectContent>
@@ -280,6 +310,44 @@ export default function ProductImport() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {step === 3 && parseResult && (
+        <Card className="border-[var(--tg-accent-gold)]/40 bg-[var(--bg-2)] shadow-none animate-in fade-in">
+          <CardContent className="p-6 space-y-5">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-[var(--tg-accent-gold)] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-serif text-xl">Reconciliação de Importação</h3>
+                <p className="text-sm text-[var(--fg-3)] mt-1">
+                  Já existe uma importação registrada para <strong className="text-[var(--fg-1)]">{parseResult.platform}</strong> na semana <strong className="text-[var(--fg-1)]">S{parseResult.isoWeek}/{parseResult.year}</strong> deste produto (id: {conflictId}).
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-md border border-[var(--stroke-1)] bg-[var(--bg-1)] text-sm">
+              <div>
+                <div className="eyebrow text-[var(--fg-4)] mb-1">Será removido</div>
+                <div className="text-[var(--fg-2)]">A importação anterior dessa semana e plataforma, com todas as suas linhas de desempenho.</div>
+              </div>
+              <div>
+                <div className="eyebrow text-[var(--fg-4)] mb-1">Será gravado</div>
+                <div className="text-[var(--fg-2)]">{parseResult.records.length} registros novos · {parseResult.uniqueCampaigns.length} campanhas distintas.</div>
+              </div>
+            </div>
+
+            <div className="text-xs text-[var(--fg-4)]">Esta ação é definitiva. Vínculos com campanhas existentes serão preservados; tags serão recalculadas a partir do CSV atual.</div>
+
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setStep(2)}>Voltar</Button>
+              <Button variant="outline" onClick={() => { setStep(1); setParseResult(null); setConflictId(null); }}>Cancelar</Button>
+              <Button onClick={() => handleSubmit(true)} disabled={createImport.isPending}>
+                {createImport.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
+                Substituir Importação
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

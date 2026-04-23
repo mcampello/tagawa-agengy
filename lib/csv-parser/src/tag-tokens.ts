@@ -1,71 +1,117 @@
-// Token normalization tables for tagging campaigns from name fragments.
-// Categories: objective, audience, creative, funnel, format, region, product
+// Tagawa tag schema — extracts bracketed/braced tokens from campaign names.
+// Categories per spec: rede, produto, formato, objetivo, modificador, status, versao
+// Naming convention: tokens appear inside [ ], { } or | | — e.g. "Promo [meta][feed][conv][v3]"
 
-export interface TokenRule {
-  pattern: RegExp;
-  category: "objective" | "audience" | "creative" | "funnel" | "format" | "region" | "product";
+export type TagCategory =
+  | "rede"
+  | "produto"
+  | "formato"
+  | "objetivo"
+  | "modificador"
+  | "status"
+  | "versao";
+
+export interface DetectedTag {
+  category: TagCategory;
   value: string;
   normalizedValue: string;
 }
 
-export const TOKEN_RULES: TokenRule[] = [
-  // Objective
-  { pattern: /\b(conv|conversion|conversao|conversões|conversao)\b/i, category: "objective", value: "Conversão", normalizedValue: "conversao" },
-  { pattern: /\b(traffic|trafego|tráfego)\b/i, category: "objective", value: "Tráfego", normalizedValue: "trafego" },
-  { pattern: /\b(awareness|reconhecimento|alcance|reach)\b/i, category: "objective", value: "Reconhecimento", normalizedValue: "reconhecimento" },
-  { pattern: /\b(engajamento|engagement)\b/i, category: "objective", value: "Engajamento", normalizedValue: "engajamento" },
-  { pattern: /\b(lead|leads)\b/i, category: "objective", value: "Leads", normalizedValue: "leads" },
-  { pattern: /\b(view|vv|video views|vis-vid)\b/i, category: "objective", value: "Views", normalizedValue: "views" },
-
-  // Funnel
-  { pattern: /\b(top|tofu|topo)\b/i, category: "funnel", value: "Topo", normalizedValue: "topo" },
-  { pattern: /\b(mid|mofu|meio)\b/i, category: "funnel", value: "Meio", normalizedValue: "meio" },
-  { pattern: /\b(bof|bofu|fundo|bottom)\b/i, category: "funnel", value: "Fundo", normalizedValue: "fundo" },
-  { pattern: /\b(rmkt|remarketing|retargeting)\b/i, category: "funnel", value: "Remarketing", normalizedValue: "remarketing" },
-  { pattern: /\b(prospec|prospect|prospecção|prospeccao)\b/i, category: "funnel", value: "Prospecção", normalizedValue: "prospeccao" },
-
-  // Audience
-  { pattern: /\b(lal|lookalike|semelhante)\b/i, category: "audience", value: "Lookalike", normalizedValue: "lookalike" },
-  { pattern: /\b(int|interest|interesse)\b/i, category: "audience", value: "Interesse", normalizedValue: "interesse" },
-  { pattern: /\b(broad|abert|aberto|ampla)\b/i, category: "audience", value: "Aberto", normalizedValue: "aberto" },
-  { pattern: /\b(cust|custom|personalizado)\b/i, category: "audience", value: "Personalizado", normalizedValue: "personalizado" },
-
-  // Format
-  { pattern: /\b(reels)\b/i, category: "format", value: "Reels", normalizedValue: "reels" },
-  { pattern: /\b(stories|story)\b/i, category: "format", value: "Stories", normalizedValue: "stories" },
-  { pattern: /\b(feed)\b/i, category: "format", value: "Feed", normalizedValue: "feed" },
-  { pattern: /\b(carousel|carrossel)\b/i, category: "format", value: "Carrossel", normalizedValue: "carrossel" },
-  { pattern: /\b(video|vídeo)\b/i, category: "format", value: "Vídeo", normalizedValue: "video" },
-  { pattern: /\b(static|estatico|estático|imagem|image)\b/i, category: "format", value: "Estático", normalizedValue: "estatico" },
-  { pattern: /\b(search|pesquisa|sn)\b/i, category: "format", value: "Pesquisa", normalizedValue: "pesquisa" },
-  { pattern: /\b(display|gdn)\b/i, category: "format", value: "Display", normalizedValue: "display" },
-  { pattern: /\b(pmax|performance max)\b/i, category: "format", value: "Performance Max", normalizedValue: "pmax" },
-  { pattern: /\b(yt|youtube)\b/i, category: "format", value: "YouTube", normalizedValue: "youtube" },
-
-  // Region
-  { pattern: /\b(sp|sao paulo|são paulo)\b/i, category: "region", value: "São Paulo", normalizedValue: "sp" },
-  { pattern: /\b(rj|rio de janeiro)\b/i, category: "region", value: "Rio de Janeiro", normalizedValue: "rj" },
-  { pattern: /\b(mg|minas gerais|belo horizonte)\b/i, category: "region", value: "Minas Gerais", normalizedValue: "mg" },
-  { pattern: /\b(brasil|br|nacional)\b/i, category: "region", value: "Brasil", normalizedValue: "br" },
-  { pattern: /\b(sul|nordeste|norte|centro)\b/i, category: "region", value: "Regional", normalizedValue: "regional" },
-];
-
-export interface DetectedTag {
-  category: TokenRule["category"];
+interface CategoryRule {
+  category: TagCategory;
+  match: RegExp;
   value: string;
   normalizedValue: string;
+}
+
+const RULES: CategoryRule[] = [
+  // rede (network/platform)
+  { category: "rede", match: /^(meta|facebook|fb|ig|instagram)$/i, value: "Meta", normalizedValue: "meta" },
+  { category: "rede", match: /^(google|gads|adwords|gg)$/i, value: "Google", normalizedValue: "google" },
+  { category: "rede", match: /^(tiktok|tt|tk)$/i, value: "TikTok", normalizedValue: "tiktok" },
+
+  // formato (creative/placement format)
+  { category: "formato", match: /^(reels?)$/i, value: "Reels", normalizedValue: "reels" },
+  { category: "formato", match: /^(stories|story|sty)$/i, value: "Stories", normalizedValue: "stories" },
+  { category: "formato", match: /^(feed)$/i, value: "Feed", normalizedValue: "feed" },
+  { category: "formato", match: /^(carrossel|carousel|carr)$/i, value: "Carrossel", normalizedValue: "carrossel" },
+  { category: "formato", match: /^(video|v[ií]deo|vid)$/i, value: "Vídeo", normalizedValue: "video" },
+  { category: "formato", match: /^(estatico|est[aá]tico|static|imagem|image|img)$/i, value: "Estático", normalizedValue: "estatico" },
+  { category: "formato", match: /^(search|pesquisa|sn)$/i, value: "Pesquisa", normalizedValue: "pesquisa" },
+  { category: "formato", match: /^(display|gdn)$/i, value: "Display", normalizedValue: "display" },
+  { category: "formato", match: /^(pmax|performancemax)$/i, value: "Performance Max", normalizedValue: "pmax" },
+  { category: "formato", match: /^(yt|youtube)$/i, value: "YouTube", normalizedValue: "youtube" },
+  { category: "formato", match: /^(spark|sparkads)$/i, value: "Spark Ads", normalizedValue: "spark" },
+
+  // objetivo (campaign objective)
+  { category: "objetivo", match: /^(conv|conversao|conversão|conversion|purchase|compra)$/i, value: "Conversão", normalizedValue: "conversao" },
+  { category: "objetivo", match: /^(traf|tráfego|trafego|traffic)$/i, value: "Tráfego", normalizedValue: "trafego" },
+  { category: "objetivo", match: /^(awar|reconhecimento|alcance|reach|brand)$/i, value: "Reconhecimento", normalizedValue: "reconhecimento" },
+  { category: "objetivo", match: /^(eng|engajamento|engagement)$/i, value: "Engajamento", normalizedValue: "engajamento" },
+  { category: "objetivo", match: /^(lead|leads)$/i, value: "Leads", normalizedValue: "leads" },
+  { category: "objetivo", match: /^(views?|vv|videoviews)$/i, value: "Views", normalizedValue: "views" },
+  { category: "objetivo", match: /^(install|app|instalacao|instalação)$/i, value: "Instalação", normalizedValue: "instalacao" },
+
+  // status (lifecycle)
+  { category: "status", match: /^(teste|test|ab)$/i, value: "Teste", normalizedValue: "teste" },
+  { category: "status", match: /^(escala|scale|escal)$/i, value: "Escala", normalizedValue: "escala" },
+  { category: "status", match: /^(rmkt|remarketing|retargeting|retgt)$/i, value: "Remarketing", normalizedValue: "remarketing" },
+  { category: "status", match: /^(prospec|prospect|prospec[cç]ao|prospecção)$/i, value: "Prospecção", normalizedValue: "prospeccao" },
+  { category: "status", match: /^(pausa|pausada|paused|off)$/i, value: "Pausada", normalizedValue: "pausada" },
+  { category: "status", match: /^(ativ|ativa|active|on)$/i, value: "Ativa", normalizedValue: "ativa" },
+
+  // versao (creative iteration)
+  { category: "versao", match: /^v[\.\-]?\d{1,3}$/i, value: "", normalizedValue: "" },
+  { category: "versao", match: /^vers[aã]o[\-\.]?\d{1,3}$/i, value: "", normalizedValue: "" },
+];
+
+const TOKEN_PATTERN = /[\[\{\|]([^\[\]\{\}\|]+)[\]\}\|]/g;
+
+function normalizeKey(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function classifyToken(rawToken: string): DetectedTag {
+  const token = rawToken.trim();
+  // tokens may carry a category prefix like "rede:meta" — respect it explicitly
+  const colon = token.indexOf(":");
+  let lhs = token;
+  if (colon > -1) {
+    const prefix = token.slice(0, colon).trim().toLowerCase();
+    const value = token.slice(colon + 1).trim();
+    const knownCats: TagCategory[] = ["rede", "produto", "formato", "objetivo", "modificador", "status", "versao"];
+    if (knownCats.includes(prefix as TagCategory)) {
+      return {
+        category: prefix as TagCategory,
+        value: value,
+        normalizedValue: normalizeKey(value),
+      };
+    }
+    lhs = value;
+  }
+  for (const rule of RULES) {
+    if (rule.match.test(lhs)) {
+      const value = rule.value || lhs;
+      const normalizedValue = rule.normalizedValue || normalizeKey(lhs);
+      return { category: rule.category, value, normalizedValue };
+    }
+  }
+  return { category: "modificador", value: lhs, normalizedValue: normalizeKey(lhs) };
 }
 
 export function extractTagsFromName(campaignName: string): DetectedTag[] {
   const found = new Map<string, DetectedTag>();
-  // Replace separators with spaces to ease regex matching
-  const norm = campaignName.replace(/[_|\-\/]/g, " ");
-  for (const rule of TOKEN_RULES) {
-    if (rule.pattern.test(norm)) {
-      const key = `${rule.category}:${rule.normalizedValue}`;
-      if (!found.has(key)) {
-        found.set(key, { category: rule.category, value: rule.value, normalizedValue: rule.normalizedValue });
-      }
+  let m: RegExpExecArray | null;
+  TOKEN_PATTERN.lastIndex = 0;
+  while ((m = TOKEN_PATTERN.exec(campaignName)) != null) {
+    const inner = m[1];
+    // a single bracket may contain multiple tokens separated by , ; / or whitespace
+    const parts = inner.split(/[,;\/\s]+/).filter(Boolean);
+    for (const part of parts) {
+      const tag = classifyToken(part);
+      if (!tag.normalizedValue) continue;
+      const key = `${tag.category}:${tag.normalizedValue}`;
+      if (!found.has(key)) found.set(key, tag);
     }
   }
   return Array.from(found.values());

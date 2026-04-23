@@ -7,10 +7,23 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, SlidersHorizontal, Tag } from "lucide-react";
 
-type SortKey = "spend" | "conversions" | "cpa" | "ctr" | "cpc" | "cpm" | "campaignName";
+type SortKey = "campaignName" | "spend" | "conversions" | "cpa" | "ctr" | "cpc" | "cpm";
 type SortDir = "asc" | "desc";
+
+const SORT_ACCESSOR: Record<SortKey, (c: CampaignRow) => number | string> = {
+  campaignName: (c) => c.campaignName.toLowerCase(),
+  spend: (c) => c.spend,
+  conversions: (c) => c.conversions,
+  cpa: (c) => c.cpa ?? Number.POSITIVE_INFINITY,
+  ctr: (c) => c.ctr ?? 0,
+  cpc: (c) => c.cpc ?? 0,
+  cpm: (c) => c.cpm ?? 0,
+};
 
 interface Props {
   data: CampaignRow[];
@@ -52,29 +65,64 @@ function downloadCsv(rows: CampaignRow[]) {
   URL.revokeObjectURL(url);
 }
 
+const ALL_COLUMNS: { key: SortKey; label: string; numeric: boolean }[] = [
+  { key: "campaignName", label: "Campanha", numeric: false },
+  { key: "spend", label: "Invest.", numeric: true },
+  { key: "conversions", label: "Conv.", numeric: true },
+  { key: "cpa", label: "CPA", numeric: true },
+  { key: "ctr", label: "CTR", numeric: true },
+  { key: "cpc", label: "CPC", numeric: true },
+  { key: "cpm", label: "CPM", numeric: true },
+];
+
 export default function CampaignsTable({ data }: Props) {
   const [filter, setFilter] = useState("");
   const [platform, setPlatform] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [minSpend, setMinSpend] = useState<string>("");
+  const [maxSpend, setMaxSpend] = useState<string>("");
+  const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
+  const [visibleCols, setVisibleCols] = useState<Set<SortKey>>(new Set(ALL_COLUMNS.map((c) => c.key)));
   const [sortKey, setSortKey] = useState<SortKey>("spend");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
 
+  const platforms = useMemo(() => Array.from(new Set(data.map((c) => c.platform))), [data]);
+  const statuses = useMemo(() => Array.from(new Set(data.map((c) => (c.status ?? "").trim()).filter(Boolean))), [data]);
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of data) for (const t of c.tags ?? []) set.add(t.value);
+    return Array.from(set).sort();
+  }, [data]);
+
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
+    const min = minSpend ? Number(minSpend.replace(",", ".")) : null;
+    const max = maxSpend ? Number(maxSpend.replace(",", ".")) : null;
     return data.filter((c) => {
       if (platform !== "all" && c.platform !== platform) return false;
+      if (statusFilter !== "all" && (c.status ?? "") !== statusFilter) return false;
+      if (min != null && c.spend < min) return false;
+      if (max != null && c.spend > max) return false;
       if (q && !c.campaignName.toLowerCase().includes(q) && !(c.tags ?? []).some((t) => t.value.toLowerCase().includes(q))) return false;
+      if (selectedTags.size > 0) {
+        const tagSet = new Set((c.tags ?? []).map((t) => t.value));
+        for (const t of selectedTags) if (!tagSet.has(t)) return false;
+      }
       return true;
     });
-  }, [data, filter, platform]);
+  }, [data, filter, platform, statusFilter, minSpend, maxSpend, selectedTags]);
 
   const sorted = useMemo(() => {
+    const accessor = SORT_ACCESSOR[sortKey];
     const arr = [...filtered];
     arr.sort((a, b) => {
-      const av = (a as any)[sortKey];
-      const bv = (b as any)[sortKey];
-      if (typeof av === "string") return sortDir === "asc" ? av.localeCompare(bv ?? "") : (bv ?? "").localeCompare(av);
-      const an = (av ?? 0) as number;
-      const bn = (bv ?? 0) as number;
+      const av = accessor(a);
+      const bv = accessor(b);
+      if (typeof av === "string" && typeof bv === "string") {
+        return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+      }
+      const an = typeof av === "number" ? av : 0;
+      const bn = typeof bv === "number" ? bv : 0;
       return sortDir === "asc" ? an - bn : bn - an;
     });
     return arr;
@@ -85,18 +133,39 @@ export default function CampaignsTable({ data }: Props) {
     else { setSortKey(key); setSortDir(key === "campaignName" ? "asc" : "desc"); }
   }
 
+  function toggleColumn(key: SortKey) {
+    setVisibleCols((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      if (next.size === 0) next.add("campaignName");
+      return next;
+    });
+  }
+
+  function toggleTag(tag: string) {
+    setSelectedTags((prev) => {
+      const next = new Set(prev);
+      if (next.has(tag)) next.delete(tag); else next.add(tag);
+      return next;
+    });
+  }
+
   function SortIcon({ k }: { k: SortKey }) {
     if (sortKey !== k) return <ArrowUpDown className="w-3 h-3 inline ml-1 opacity-40" />;
     return sortDir === "asc" ? <ArrowUp className="w-3 h-3 inline ml-1" /> : <ArrowDown className="w-3 h-3 inline ml-1" />;
   }
 
-  const platforms = useMemo(() => Array.from(new Set(data.map((c) => c.platform))), [data]);
-
   return (
     <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <CardTitle className="text-lg font-serif tracking-tight">Desempenho por Campanha</CardTitle>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <CardTitle className="text-lg font-serif tracking-tight">Desempenho por Campanha</CardTitle>
+            <Button variant="outline" size="sm" className="h-8" onClick={() => downloadCsv(sorted)}>
+              <Download className="w-3.5 h-3.5 mr-1.5" />
+              Exportar CSV
+            </Button>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Input
               placeholder="Buscar campanha ou tag…"
@@ -115,10 +184,81 @@ export default function CampaignsTable({ data }: Props) {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" className="h-8" onClick={() => downloadCsv(sorted)}>
-              <Download className="w-3.5 h-3.5 mr-1.5" />
-              Exportar CSV
-            </Button>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-8 w-[140px] bg-[var(--bg-1)] border-[var(--stroke-1)] capitalize">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos status</SelectItem>
+                {statuses.map((s) => (
+                  <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex items-center gap-1">
+              <Input
+                placeholder="Invest. min"
+                value={minSpend}
+                onChange={(e) => setMinSpend(e.target.value)}
+                className="h-8 w-[100px] bg-[var(--bg-1)] border-[var(--stroke-1)]"
+              />
+              <span className="text-xs text-[var(--fg-4)]">–</span>
+              <Input
+                placeholder="max"
+                value={maxSpend}
+                onChange={(e) => setMaxSpend(e.target.value)}
+                className="h-8 w-[80px] bg-[var(--bg-1)] border-[var(--stroke-1)]"
+              />
+            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8">
+                  <Tag className="w-3.5 h-3.5 mr-1.5" />
+                  Tags{selectedTags.size > 0 ? ` (${selectedTags.size})` : ""}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-3 max-h-[280px] overflow-auto bg-[var(--bg-2)] border-[var(--stroke-1)]">
+                {allTags.length === 0 ? (
+                  <div className="text-xs text-[var(--fg-3)]">Nenhuma tag detectada.</div>
+                ) : (
+                  <div className="space-y-2">
+                    {allTags.map((t) => (
+                      <Label key={t} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <Checkbox checked={selectedTags.has(t)} onCheckedChange={() => toggleTag(t)} />
+                        <span>{t}</span>
+                      </Label>
+                    ))}
+                    {selectedTags.size > 0 && (
+                      <Button variant="ghost" size="sm" className="h-7 w-full mt-2" onClick={() => setSelectedTags(new Set())}>
+                        Limpar
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8">
+                  <SlidersHorizontal className="w-3.5 h-3.5 mr-1.5" />
+                  Colunas
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-52 p-3 bg-[var(--bg-2)] border-[var(--stroke-1)]">
+                <div className="space-y-2">
+                  {ALL_COLUMNS.map((col) => (
+                    <Label key={col.key} className="flex items-center gap-2 text-sm cursor-pointer">
+                      <Checkbox
+                        checked={visibleCols.has(col.key)}
+                        onCheckedChange={() => toggleColumn(col.key)}
+                        disabled={col.key === "campaignName"}
+                      />
+                      <span>{col.label}</span>
+                    </Label>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
       </CardHeader>
@@ -126,47 +266,51 @@ export default function CampaignsTable({ data }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="border-[var(--stroke-1)] hover:bg-transparent">
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] w-[300px] cursor-pointer select-none" onClick={() => toggleSort("campaignName")}>Campanha<SortIcon k="campaignName" /></TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] text-right cursor-pointer select-none" onClick={() => toggleSort("spend")}>Invest.<SortIcon k="spend" /></TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] text-right cursor-pointer select-none" onClick={() => toggleSort("conversions")}>Conv.<SortIcon k="conversions" /></TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] text-right cursor-pointer select-none" onClick={() => toggleSort("cpa")}>CPA<SortIcon k="cpa" /></TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] text-right cursor-pointer select-none" onClick={() => toggleSort("ctr")}>CTR<SortIcon k="ctr" /></TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] text-right cursor-pointer select-none" onClick={() => toggleSort("cpc")}>CPC<SortIcon k="cpc" /></TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)] text-right cursor-pointer select-none" onClick={() => toggleSort("cpm")}>CPM<SortIcon k="cpm" /></TableHead>
+              {ALL_COLUMNS.filter((c) => visibleCols.has(c.key)).map((col) => (
+                <TableHead
+                  key={col.key}
+                  className={`font-serif font-medium text-[var(--fg-3)] cursor-pointer select-none ${col.numeric ? "text-right" : "w-[300px]"}`}
+                  onClick={() => toggleSort(col.key)}
+                >
+                  {col.label}<SortIcon k={col.key} />
+                </TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>
             {sorted.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7} className="text-center py-8 text-[var(--fg-3)]">
+                <TableCell colSpan={visibleCols.size} className="text-center py-8 text-[var(--fg-3)]">
                   Nenhuma campanha encontrada.
                 </TableCell>
               </TableRow>
             ) : (
               sorted.map((c) => (
                 <TableRow key={c.campaignId} className="border-[var(--stroke-1)] hover:bg-[var(--elevate-1)]">
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <div className="font-medium text-sm line-clamp-1" title={c.campaignName}>{c.campaignName}</div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-normal text-[var(--fg-3)] capitalize">
-                          {c.platform}
-                        </Badge>
-                        {c.status && <span className="text-[10px] text-[var(--fg-4)] capitalize">{c.status}</span>}
-                        {(c.tags ?? []).slice(0, 3).map((t, i) => (
-                          <span key={i} className="text-[10px] px-1.5 py-0 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red)] whitespace-nowrap">
-                            {t.value}
-                          </span>
-                        ))}
+                  {visibleCols.has("campaignName") && (
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <div className="font-medium text-sm line-clamp-1" title={c.campaignName}>{c.campaignName}</div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-normal text-[var(--fg-3)] capitalize">
+                            {c.platform}
+                          </Badge>
+                          {c.status && <span className="text-[10px] text-[var(--fg-4)] capitalize">{c.status}</span>}
+                          {(c.tags ?? []).slice(0, 3).map((t, i) => (
+                            <span key={i} className="text-[10px] px-1.5 py-0 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red)] whitespace-nowrap">
+                              {t.value}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums text-sm">{formatCurrency(c.spend)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-sm">{formatNumber(c.conversions, 0)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-sm font-medium">{formatCurrency(c.cpa)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-sm">{formatPercent(c.ctr ?? 0, 2)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-sm">{formatCurrency(c.cpc)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-sm text-[var(--fg-3)]">{formatCurrency(c.cpm)}</TableCell>
+                    </TableCell>
+                  )}
+                  {visibleCols.has("spend") && <TableCell className="text-right tabular-nums text-sm">{formatCurrency(c.spend)}</TableCell>}
+                  {visibleCols.has("conversions") && <TableCell className="text-right tabular-nums text-sm">{formatNumber(c.conversions, 0)}</TableCell>}
+                  {visibleCols.has("cpa") && <TableCell className="text-right tabular-nums text-sm font-medium">{formatCurrency(c.cpa)}</TableCell>}
+                  {visibleCols.has("ctr") && <TableCell className="text-right tabular-nums text-sm">{formatPercent(c.ctr ?? 0, 2)}</TableCell>}
+                  {visibleCols.has("cpc") && <TableCell className="text-right tabular-nums text-sm">{formatCurrency(c.cpc)}</TableCell>}
+                  {visibleCols.has("cpm") && <TableCell className="text-right tabular-nums text-sm text-[var(--fg-3)]">{formatCurrency(c.cpm)}</TableCell>}
                 </TableRow>
               ))
             )}
