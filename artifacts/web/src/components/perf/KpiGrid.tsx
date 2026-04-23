@@ -7,11 +7,18 @@ interface KpiGridProps {
   kpis: PerformanceKpis;
 }
 
+type KpiDef = {
+  label: string;
+  kpi: KpiVariation;
+  format: (val: number | null | undefined) => string;
+  inverseGood?: boolean;
+};
+
 export default function KpiGrid({ kpis }: KpiGridProps) {
-  const renderKpi = (label: string, kpi: KpiVariation, formatter: (val: number | null | undefined) => string, inverseGood = false) => {
-    const isUp = kpi.deltaPct && kpi.deltaPct > 0;
-    const isDown = kpi.deltaPct && kpi.deltaPct < 0;
-    
+  const renderKpi = ({ label, kpi, format, inverseGood = false }: KpiDef) => {
+    const isUp = kpi.deltaPct != null && kpi.deltaPct > 0;
+    const isDown = kpi.deltaPct != null && kpi.deltaPct < 0;
+
     let colorClass = "text-[var(--fg-3)]";
     if (kpi.deltaPct) {
       if (inverseGood) {
@@ -22,38 +29,64 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
     }
 
     return (
-      <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+      <Card key={label} className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
         <CardContent className="p-5">
-          <div className="eyebrow mb-2 text-[var(--fg-3)]">{label}</div>
-          <div className="flex items-baseline gap-3">
-            <span className="text-2xl font-serif font-medium tracking-tight tabular-nums">
-              {formatter(kpi.current)}
+          <div className="eyebrow mb-3 text-[var(--fg-3)]">{label}</div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-[26px] font-serif font-medium tracking-tight tabular-nums leading-none">
+              {format(kpi.current)}
             </span>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-sm font-medium">
-            <div className={`flex items-center gap-0.5 ${colorClass}`}>
+          <div className="mt-3 flex items-center gap-1.5 text-xs">
+            <div className={`flex items-center gap-0.5 font-medium ${colorClass}`}>
               {isUp && <ArrowUpRight className="w-3.5 h-3.5" />}
               {isDown && <ArrowDownRight className="w-3.5 h-3.5" />}
               {!isUp && !isDown && <Minus className="w-3 h-3" />}
               <span className="tabular-nums">{kpi.deltaPct != null ? formatPercent(Math.abs(kpi.deltaPct)) : "—"}</span>
             </div>
-            <span className="text-[var(--fg-4)] text-xs">vs. sem. ant.</span>
+            <span className="text-[var(--fg-3)]">vs. semana anterior</span>
           </div>
         </CardContent>
       </Card>
     );
   };
 
+  const groups: { title: string; subtitle: string; items: KpiDef[] }[] = [
+    {
+      title: "Volume",
+      subtitle: "Alcance e ações geradas",
+      items: [
+        { label: "Investimento", kpi: kpis.spend, format: formatCurrency },
+        { label: "Impressões", kpi: kpis.impressions, format: (v) => formatNumber(v, 0) },
+        { label: "Cliques", kpi: kpis.clicks, format: (v) => formatNumber(v, 0) },
+        { label: "Conversões", kpi: kpis.conversions, format: (v) => formatNumber(v, 0) },
+      ],
+    },
+    {
+      title: "Custo & Eficiência",
+      subtitle: "Quanto pagamos por resultado",
+      items: [
+        { label: "CPA", kpi: kpis.cpa, format: formatCurrency, inverseGood: true },
+        { label: "CPC", kpi: kpis.cpc, format: formatCurrency, inverseGood: true },
+        { label: "CPM", kpi: kpis.cpm, format: formatCurrency, inverseGood: true },
+        { label: "CTR", kpi: kpis.ctr, format: (v) => formatPercent(v, 2) },
+      ],
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-      {renderKpi("Investimento", kpis.spend, formatCurrency)}
-      {renderKpi("Conversões", kpis.conversions, (v) => formatNumber(v, 0))}
-      {renderKpi("CPA", kpis.cpa, formatCurrency, true)}
-      {renderKpi("CTR", kpis.ctr, (v) => formatPercent(v, 2))}
-      {renderKpi("CPC", kpis.cpc, formatCurrency, true)}
-      {renderKpi("CPM", kpis.cpm, formatCurrency, true)}
-      {renderKpi("Cliques", kpis.clicks, (v) => formatNumber(v, 0))}
-      {renderKpi("Impressões", kpis.impressions, (v) => formatNumber(v, 0))}
-    </div>
+    <section className="space-y-5" aria-label="Indicadores principais">
+      {groups.map((g) => (
+        <div key={g.title} className="space-y-2.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-serif text-base font-medium tracking-tight text-[var(--fg-1)]">{g.title}</h2>
+            <span className="text-xs text-[var(--fg-3)]">{g.subtitle}</span>
+          </div>
+          <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
+            {g.items.map(renderKpi)}
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

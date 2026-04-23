@@ -159,8 +159,12 @@ export default function CampaignsTable({ data }: Props) {
     <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)]">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <CardTitle className="text-lg font-serif tracking-tight">Desempenho por Campanha</CardTitle>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="space-y-1">
+              <div className="eyebrow text-[var(--fg-3)]">Detalhamento</div>
+              <CardTitle className="text-base font-serif font-medium tracking-tight">Desempenho por Campanha</CardTitle>
+              <p className="text-xs text-[var(--fg-3)]">Filtre, ordene e exporte as campanhas desta semana.</p>
+            </div>
             <Button variant="outline" size="sm" className="h-8" onClick={() => downloadCsv(sorted)}>
               <Download className="w-3.5 h-3.5 mr-1.5" />
               Exportar CSV
@@ -269,7 +273,7 @@ export default function CampaignsTable({ data }: Props) {
               {ALL_COLUMNS.filter((c) => visibleCols.has(c.key)).map((col) => (
                 <TableHead
                   key={col.key}
-                  className={`font-serif font-medium text-[var(--fg-3)] cursor-pointer select-none ${col.numeric ? "text-right" : "w-[300px]"}`}
+                  className={`text-[10px] uppercase tracking-wider font-medium text-[var(--fg-3)] cursor-pointer select-none h-10 ${col.numeric ? "text-right" : "w-[320px]"}`}
                   onClick={() => toggleSort(col.key)}
                 >
                   {col.label}<SortIcon k={col.key} />
@@ -285,19 +289,22 @@ export default function CampaignsTable({ data }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              sorted.map((c) => (
-                <TableRow key={c.campaignId} className="border-[var(--stroke-1)] hover:bg-[var(--elevate-1)]">
+              sorted.map((c, idx) => (
+                <TableRow
+                  key={c.campaignId}
+                  className={`border-[var(--stroke-1)] hover:bg-[var(--elevate-1)] ${idx % 2 === 1 ? "bg-[var(--bg-1)]/40" : ""}`}
+                >
                   {visibleCols.has("campaignName") && (
-                    <TableCell>
-                      <div className="flex flex-col gap-1">
-                        <div className="font-medium text-sm line-clamp-1" title={c.campaignName}>{c.campaignName}</div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-normal text-[var(--fg-3)] capitalize">
+                    <TableCell className="py-3 align-top">
+                      <div className="flex flex-col gap-1.5">
+                        <div className="font-medium text-sm leading-snug line-clamp-2 text-[var(--fg-1)]" title={c.campaignName}>{c.campaignName}</div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-medium text-[var(--fg-2)] capitalize">
                             {c.platform}
                           </Badge>
-                          {c.status && <span className="text-[10px] text-[var(--fg-4)] capitalize">{c.status}</span>}
+                          {c.status && <span className="text-[10px] text-[var(--fg-3)] capitalize">{c.status}</span>}
                           {(c.tags ?? []).slice(0, 3).map((t, i) => (
-                            <span key={i} className="text-[10px] px-1.5 py-0 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red)] whitespace-nowrap">
+                            <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-medium whitespace-nowrap">
                               {t.value}
                             </span>
                           ))}
@@ -305,12 +312,12 @@ export default function CampaignsTable({ data }: Props) {
                       </div>
                     </TableCell>
                   )}
-                  {visibleCols.has("spend") && <TableCell className="text-right tabular-nums text-sm">{formatCurrency(c.spend)}</TableCell>}
-                  {visibleCols.has("conversions") && <TableCell className="text-right tabular-nums text-sm">{formatNumber(c.conversions, 0)}</TableCell>}
-                  {visibleCols.has("cpa") && <TableCell className="text-right tabular-nums text-sm font-medium">{formatCurrency(c.cpa)}</TableCell>}
-                  {visibleCols.has("ctr") && <TableCell className="text-right tabular-nums text-sm">{formatPercent(c.ctr ?? 0, 2)}</TableCell>}
-                  {visibleCols.has("cpc") && <TableCell className="text-right tabular-nums text-sm">{formatCurrency(c.cpc)}</TableCell>}
-                  {visibleCols.has("cpm") && <TableCell className="text-right tabular-nums text-sm text-[var(--fg-3)]">{formatCurrency(c.cpm)}</TableCell>}
+                  {visibleCols.has("spend") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatCurrency(c.spend)}</TableCell>}
+                  {visibleCols.has("conversions") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatNumber(c.conversions, 0)}</TableCell>}
+                  {visibleCols.has("cpa") && <TableCell className="text-right tabular-nums text-sm font-medium align-top py-3">{formatCurrency(c.cpa)}</TableCell>}
+                  {visibleCols.has("ctr") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatPercent(c.ctr ?? 0, 2)}</TableCell>}
+                  {visibleCols.has("cpc") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatCurrency(c.cpc)}</TableCell>}
+                  {visibleCols.has("cpm") && <TableCell className="text-right tabular-nums text-sm text-[var(--fg-3)] align-top py-3">{formatCurrency(c.cpm)}</TableCell>}
                 </TableRow>
               ))
             )}

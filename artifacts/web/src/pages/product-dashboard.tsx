@@ -57,9 +57,9 @@ export default function ProductDashboard() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-4">
+    <div className="space-y-10">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+        <div className="space-y-5">
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
@@ -76,9 +76,9 @@ export default function ProductDashboard() {
             </BreadcrumbList>
           </Breadcrumb>
 
-          <div>
-            <h1 className="h1">Painel Analítico</h1>
-            <p className="lead mt-2">Visão detalhada do desempenho de mídia.</p>
+          <div className="space-y-2">
+            <h1 className="font-serif font-medium tracking-tight text-[34px] leading-[1.1] text-[var(--fg-1)]">Painel Analítico</h1>
+            <p className="text-sm text-[var(--fg-3)] max-w-prose">Visão detalhada do desempenho de mídia para {product?.name || 'este produto'}.</p>
           </div>
         </div>
 
@@ -116,10 +116,10 @@ export default function ProductDashboard() {
       )}
 
       {selectedWeekId && performance && !isLoadingPerf && (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="space-y-8 animate-in fade-in duration-500">
           <KpiGrid kpis={performance.kpis} />
           
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2">
               <TimeseriesChart data={performance.timeseries} />
             </div>
@@ -130,11 +130,11 @@ export default function ProductDashboard() {
 
           <CrossPlatformAnalysis campaigns={performance.campaigns} />
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div className="lg:col-span-2">
               <CampaignsTable data={performance.campaigns} />
             </div>
-            <div className="space-y-6">
+            <div className="space-y-5">
               <AlertsPanel productId={productId} weekId={selectedWeekId} />
               <InsightsPanel 
                 productId={productId} 

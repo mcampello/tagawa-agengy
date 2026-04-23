@@ -88,14 +88,19 @@ export default function CrossPlatformAnalysis({ campaigns }: Props) {
 
   return (
     <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
-      <CardHeader className="pb-2 border-b border-[var(--stroke-1)]">
-        <CardTitle className="text-lg font-serif tracking-tight">Análise Cruzada</CardTitle>
+      <CardHeader className="pb-3 border-b border-[var(--stroke-1)] space-y-1">
+        <div className="eyebrow text-[var(--fg-3)]">Diagnóstico</div>
+        <CardTitle className="text-base font-serif font-medium tracking-tight">Análise Cruzada</CardTitle>
+        <p className="text-xs text-[var(--fg-3)]">Distribuição de verba, eficiência por campanha e ranking de CPA.</p>
       </CardHeader>
-      <CardContent className="p-5 space-y-6">
+      <CardContent className="p-6 space-y-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Donut: distribuição de verba */}
           <div>
-            <div className="eyebrow mb-2 text-[var(--fg-3)]">Distribuição de Verba</div>
+            <div className="flex items-baseline justify-between mb-2">
+              <div className="eyebrow text-[var(--fg-3)]">Distribuição de Verba</div>
+              <span className="text-[10px] text-[var(--fg-3)]">por plataforma</span>
+            </div>
             <div className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -152,15 +157,15 @@ export default function CrossPlatformAnalysis({ campaigns }: Props) {
                     tick={{ fontSize: 10, fill: "var(--fg-3)" }}
                     label={{ value: "Conversões", angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--fg-3)" }}
                   />
-                  <ZAxis type="number" dataKey="z" range={[40, 160]} />
+                  <ZAxis type="number" dataKey="z" range={[80, 320]} />
                   <Tooltip
                     cursor={{ strokeDasharray: "3 3" }}
                     contentStyle={{ background: "var(--bg-1)", border: "1px solid var(--stroke-1)", borderRadius: 4, fontSize: 12 }}
                     formatter={(v: number, n: string) => n === "Investimento" ? formatCurrency(v) : v.toFixed(0)}
                     labelFormatter={() => ""}
                   />
-                  <Scatter data={scatterData}>
-                    {scatterData.map((p, i) => <Cell key={i} fill={colorFor(p.platform)} />)}
+                  <Scatter data={scatterData} fillOpacity={0.55}>
+                    {scatterData.map((p, i) => <Cell key={i} fill={colorFor(p.platform)} fillOpacity={0.55} stroke={colorFor(p.platform)} strokeWidth={1} />)}
                   </Scatter>
                 </ScatterChart>
               </ResponsiveContainer>
@@ -187,9 +192,9 @@ export default function CrossPlatformAnalysis({ campaigns }: Props) {
                   tickFormatter={(v) => formatPercent(v)}
                   label={{ value: "CTR (maior é melhor ↑)", angle: -90, position: "insideLeft", fontSize: 11, fill: "var(--fg-3)" }}
                 />
-                <ZAxis type="number" dataKey="z" range={[40, 220]} />
-                <ReferenceLine x={medianCpm} stroke="var(--fg-4)" strokeDasharray="3 3" />
-                <ReferenceLine y={medianCtr} stroke="var(--fg-4)" strokeDasharray="3 3" />
+                <ZAxis type="number" dataKey="z" range={[80, 360]} />
+                <ReferenceLine x={medianCpm} stroke="var(--fg-3)" strokeDasharray="3 3" label={{ value: "CPM mediano", position: "insideTopRight", fontSize: 9, fill: "var(--fg-3)" }} />
+                <ReferenceLine y={medianCtr} stroke="var(--fg-3)" strokeDasharray="3 3" label={{ value: "CTR mediano", position: "insideTopLeft", fontSize: 9, fill: "var(--fg-3)" }} />
                 <Tooltip
                   cursor={{ strokeDasharray: "3 3" }}
                   contentStyle={{ background: "var(--bg-1)", border: "1px solid var(--stroke-1)", borderRadius: 4, fontSize: 12 }}
@@ -197,14 +202,26 @@ export default function CrossPlatformAnalysis({ campaigns }: Props) {
                   labelFormatter={() => ""}
                 />
                 <Scatter data={quadrantData}>
-                  {quadrantData.map((p, i) => <Cell key={i} fill={colorFor(p.platform)} />)}
+                  {quadrantData.map((p, i) => <Cell key={i} fill={colorFor(p.platform)} fillOpacity={0.55} stroke={colorFor(p.platform)} strokeWidth={1} />)}
                 </Scatter>
               </ScatterChart>
             </ResponsiveContainer>
           </div>
-          <div className="grid grid-cols-2 gap-4 mt-3 text-xs text-[var(--fg-3)]">
-            <div>↑ esquerda — <strong className="text-[var(--fg-1)]">Estrelas</strong>: CPM baixo, CTR alto</div>
-            <div>↓ direita — <strong className="text-[var(--fg-1)]">Drenos</strong>: CPM alto, CTR baixo</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-xs">
+            <div className="flex items-start gap-2 rounded-md border border-[var(--stroke-1)] bg-[var(--bg-1)] px-3 py-2">
+              <span className="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--tg-accent-matcha)]/15 text-[var(--tg-accent-matcha)] text-[10px] font-bold">★</span>
+              <div className="leading-snug">
+                <div className="font-medium text-[var(--fg-1)]">Estrelas</div>
+                <div className="text-[var(--fg-3)]">Quadrante superior-esquerdo · CPM baixo + CTR alto</div>
+              </div>
+            </div>
+            <div className="flex items-start gap-2 rounded-md border border-[var(--stroke-1)] bg-[var(--bg-1)] px-3 py-2">
+              <span className="mt-0.5 inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] text-[10px] font-bold">!</span>
+              <div className="leading-snug">
+                <div className="font-medium text-[var(--fg-1)]">Drenos</div>
+                <div className="text-[var(--fg-3)]">Quadrante inferior-direito · CPM alto + CTR baixo</div>
+              </div>
+            </div>
           </div>
         </div>
 

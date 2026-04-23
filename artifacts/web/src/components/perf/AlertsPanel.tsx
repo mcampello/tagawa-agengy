@@ -12,8 +12,10 @@ export default function AlertsPanel({ productId, weekId }: AlertsPanelProps) {
 
   return (
     <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none h-full">
-      <CardHeader className="pb-2 border-b border-[var(--stroke-1)]">
-        <CardTitle className="text-lg font-serif tracking-tight">Alertas e Anomalias</CardTitle>
+      <CardHeader className="pb-3 border-b border-[var(--stroke-1)] space-y-1">
+        <div className="eyebrow text-[var(--fg-3)]">Monitoramento</div>
+        <CardTitle className="text-base font-serif font-medium tracking-tight">Alertas e Anomalias</CardTitle>
+        <p className="text-xs text-[var(--fg-3)]">Variações fora do padrão detectadas nesta semana.</p>
       </CardHeader>
       <CardContent className="p-0">
         {isLoading ? (
@@ -29,15 +31,15 @@ export default function AlertsPanel({ productId, weekId }: AlertsPanelProps) {
               const isWarning = alert.level === 'warning';
               
               return (
-                <div key={alert.id} className="p-4 flex gap-3">
+                <div key={alert.id} className="p-5 flex gap-3">
                   <div className="mt-0.5 shrink-0">
                     {isCritical ? <AlertCircle className="w-4 h-4 text-[var(--tg-red)]" /> : 
                      isWarning ? <AlertTriangle className="w-4 h-4 text-[var(--tg-accent-gold)]" /> : 
                      <Info className="w-4 h-4 text-[var(--fg-3)]" />}
                   </div>
-                  <div>
-                    <h4 className="text-sm font-medium text-[var(--tg-ink)]">{alert.title}</h4>
-                    <p className="text-sm text-[var(--fg-2)] mt-1 leading-snug">{alert.message}</p>
+                  <div className="space-y-1">
+                    <h4 className="text-sm font-medium text-[var(--fg-1)]">{alert.title}</h4>
+                    <p className="text-sm text-[var(--fg-2)] leading-snug">{alert.message}</p>
                   </div>
                 </div>
               );

@@ -17,8 +17,8 @@
 
   --tg-ink:          #1A1512;   /* ink black — body */
   --tg-ink-soft:     #2A2320;
-  --tg-ink-mute:     #6B5F57;   /* secondary text on cream */
-  --tg-ink-faint:    #A39587;   /* tertiary / dividers on cream */
+  --tg-ink-mute:     #5A4F47;   /* secondary text on cream — AA */
+  --tg-ink-faint:    #847466;   /* tertiary / dividers on cream — AA on small */
 
   --tg-paper:        #FFFCF6;   /* near-white paper */
   --tg-line:         #D9CCB8;   /* hairline on cream */
