@@ -237,6 +237,7 @@ export default function ClientImport() {
       periodStart = preview.periodStart ?? r.weekStart;
       periodEnd = preview.periodEnd ?? r.weekEnd;
     }
+    const chosenProductNames = collectChosenProductNames(campaignState, preview);
     const campaigns: ConfirmImportCampaign[] = [];
     preview.campaigns.forEach((c, i) => {
       const cs = campaignState[i];
@@ -244,7 +245,11 @@ export default function ClientImport() {
       const product = cs.product.mode === "existing"
         ? { existingId: cs.product.id, newName: null }
         : { existingId: null, newName: cs.product.name };
-      const tags = c.tokens.map((t) => {
+      // Drop tokens that match a chosen product name — they're already
+      // qualified as the product itself, no need to also create a tag.
+      const tags = c.tokens
+        .filter((t) => !chosenProductNames.has(normalizeProductKey(t.rawValue)))
+        .map((t) => {
         const entry = tokenCatMap[t.rawValue] ?? { category: { mode: "new" as const, name: "Outros" }, existingTagId: null };
         const catPick = entry.category;
         return {
@@ -599,6 +604,36 @@ type ProductGroup = {
   suggestions: { id: string; label: string; similarity: number }[];
 };
 
+function normalizeProductKey(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+// Collects the names of products the analyst has chosen — for each campaign
+// whose product pick is "new", uses the typed name; for "existing", looks up
+// the existing product's name. Used to suppress identical tokens from also
+// being qualified as a tag.
+function collectChosenProductNames(
+  campaignState: CampaignState[],
+  preview: PreviewImportResponse,
+): Set<string> {
+  const out = new Set<string>();
+  campaignState.forEach((cs) => {
+    if (!cs || cs.product.mode === "ignore") return;
+    if (cs.product.mode === "new") {
+      const n = (cs.product.name ?? "").trim();
+      if (n) out.add(normalizeProductKey(n));
+    } else {
+      const ep = preview.existingProducts.find((p: { id: string; name: string }) => p.id === cs.product.id);
+      if (ep) out.add(normalizeProductKey(ep.name));
+    }
+  });
+  return out;
+}
+
 function buildProductGroups(preview: PreviewImportResponse): ProductGroup[] {
   const groupOf = (c: PreviewImportCampaign): { key: string; name: string } => {
     const top = c.productSuggestions[0];
@@ -671,7 +706,17 @@ function ReviewWizard(props: ReviewWizardProps) {
     [allGroups, mergedInto],
   );
 
-  const tokens = useMemo(() => Object.keys(tokenCatMap), [tokenCatMap]);
+  // Tokens that match a chosen product name are skipped — they're already
+  // qualified as the product itself, so re-categorizing them as a tag is
+  // redundant and noisy.
+  const chosenProductNames = useMemo(
+    () => collectChosenProductNames(campaignState, preview),
+    [campaignState, preview],
+  );
+  const tokens = useMemo(
+    () => Object.keys(tokenCatMap).filter((t) => !chosenProductNames.has(normalizeProductKey(t))),
+    [tokenCatMap, chosenProductNames],
+  );
 
   // Clamp cursors
   const safeProductIdx = Math.max(0, Math.min(productCursor, visibleGroups.length - 1));
