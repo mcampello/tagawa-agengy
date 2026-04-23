@@ -33,6 +33,12 @@ export interface CampaignRow {
   /** @nullable */
   prevSpend?: number | null;
   /** @nullable */
+  prevImpressions?: number | null;
+  /** @nullable */
+  prevClicks?: number | null;
+  /** @nullable */
+  prevConversions?: number | null;
+  /** @nullable */
   prevCpa?: number | null;
   /** @nullable */
   prevCtr?: number | null;

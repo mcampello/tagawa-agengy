@@ -49,6 +49,7 @@ export * from "./platformBreakdown";
 export * from "./product";
 export * from "./tagRef";
 export * from "./timeseriesPoint";
+export * from "./updateCampaignBody";
 export * from "./updateWeekStatusBody";
 export * from "./week";
 export * from "./weekStatus";

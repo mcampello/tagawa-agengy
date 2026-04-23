@@ -35,7 +35,7 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
               {isUp && <ArrowUpRight className="w-3.5 h-3.5" />}
               {isDown && <ArrowDownRight className="w-3.5 h-3.5" />}
               {!isUp && !isDown && <Minus className="w-3 h-3" />}
-              <span className="tabular-nums">{kpi.deltaPct ? formatPercent(Math.abs(kpi.deltaPct * 100)) : "0,0%"}</span>
+              <span className="tabular-nums">{kpi.deltaPct != null ? formatPercent(Math.abs(kpi.deltaPct)) : "—"}</span>
             </div>
             <span className="text-[var(--fg-4)] text-xs">vs. sem. ant.</span>
           </div>

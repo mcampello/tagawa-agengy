@@ -162,6 +162,31 @@ export const CreateCampaignResponse = zod.object({
   createdAt: zod.coerce.date(),
 });
 
+export const UpdateCampaignParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const UpdateCampaignBody = zod.object({
+  name: zod.string().optional(),
+  platform: zod.enum(["meta", "google", "tiktok"]).optional(),
+});
+
+export const UpdateCampaignResponse = zod.object({
+  id: zod.string(),
+  productId: zod.string(),
+  name: zod.string(),
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  createdAt: zod.coerce.date(),
+});
+
+export const DeleteCampaignParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const DeleteCampaignResponse = zod.object({
+  ok: zod.boolean(),
+});
+
 export const ListCampaignMappingsQueryParams = zod.object({
   productId: zod.coerce.string(),
 });
@@ -369,6 +394,9 @@ export const GetPerformanceResponse = zod.object({
       budget: zod.number().nullish(),
       reach: zod.number().nullish(),
       prevSpend: zod.number().nullish(),
+      prevImpressions: zod.number().nullish(),
+      prevClicks: zod.number().nullish(),
+      prevConversions: zod.number().nullish(),
       prevCpa: zod.number().nullish(),
       prevCtr: zod.number().nullish(),
       prevCpm: zod.number().nullish(),

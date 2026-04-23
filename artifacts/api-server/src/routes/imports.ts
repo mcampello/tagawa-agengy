@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, importsTable, recordsTable, weeksTable, campaignsTable, campaignMappingsTable, productsTable, clientsTable } from "@workspace/db";
+import { db, importsTable, recordsTable, weeksTable, campaignsTable, campaignMappingsTable, campaignTagsTable, tagsTable, productsTable, clientsTable } from "@workspace/db";
 import { CreateImportBody } from "@workspace/api-zod";
+import { extractTagsFromName } from "@workspace/csv-parser";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -67,8 +68,20 @@ router.post("/imports", async (req: Request, res: Response) => {
       overwritten = true;
     }
 
-    // Resolve campaign bindings
+    // Resolve campaign bindings (validate any provided campaignId belongs to this product)
     const nameToCampaignId = new Map<string, string>();
+    const providedIds = Array.from(new Set(body.bindings.map((b) => b.campaignId).filter((v): v is string => !!v)));
+    if (providedIds.length > 0) {
+      const ownedRows = await tx.select({ id: campaignsTable.id }).from(campaignsTable).where(and(
+        eq(campaignsTable.productId, body.productId),
+        sql`${campaignsTable.id} IN (${sql.join(providedIds.map((id) => sql`${id}`), sql`,`)})`,
+      ));
+      const ownedSet = new Set(ownedRows.map((r) => r.id));
+      const foreign = providedIds.filter((id) => !ownedSet.has(id));
+      if (foreign.length > 0) {
+        throw new Error(`FORBIDDEN_BINDING:${foreign.join(",")}`);
+      }
+    }
     for (const b of body.bindings) {
       if (b.campaignId) {
         nameToCampaignId.set(b.campaignNameRaw, b.campaignId);
@@ -95,6 +108,48 @@ router.post("/imports", async (req: Request, res: Response) => {
             campaignId: c.id,
           }).onConflictDoNothing();
         }
+      }
+    }
+
+    // Persist tags extracted from each unique campaign name
+    for (const [rawName, campaignId] of nameToCampaignId.entries()) {
+      const detected = extractTagsFromName(rawName);
+      if (detected.length === 0) continue;
+      // Upsert tags + link to campaign (idempotent)
+      const tagIds: string[] = [];
+      for (const d of detected) {
+        const [existingTag] = await tx
+          .select({ id: tagsTable.id })
+          .from(tagsTable)
+          .where(and(eq(tagsTable.normalizedValue, d.normalizedValue), eq(tagsTable.category, d.category)));
+        let tagId: string;
+        if (existingTag) {
+          tagId = existingTag.id;
+        } else {
+          const [created] = await tx.insert(tagsTable).values({
+            value: d.value,
+            normalizedValue: d.normalizedValue,
+            category: d.category,
+          }).onConflictDoNothing().returning();
+          if (created) {
+            tagId = created.id;
+          } else {
+            const [refetch] = await tx.select({ id: tagsTable.id }).from(tagsTable)
+              .where(and(eq(tagsTable.normalizedValue, d.normalizedValue), eq(tagsTable.category, d.category)));
+            tagId = refetch!.id;
+          }
+        }
+        tagIds.push(tagId);
+      }
+      // Replace campaign_tags for this campaign so re-imports stay clean
+      await tx.delete(campaignTagsTable).where(eq(campaignTagsTable.campaignId, campaignId));
+      if (tagIds.length > 0) {
+        await tx.insert(campaignTagsTable).values(tagIds.map((tagId, i) => ({
+          campaignId,
+          tagId,
+          position: i,
+          rawValue: rawName,
+        }))).onConflictDoNothing();
       }
     }
 
@@ -147,6 +202,15 @@ router.post("/imports", async (req: Request, res: Response) => {
     return;
   }
   res.json(result);
+});
+
+// Wrap thrown FORBIDDEN_BINDING errors as 403
+router.use((err: unknown, _req: Request, res: Response, next: (e?: unknown) => void) => {
+  if (err instanceof Error && err.message.startsWith("FORBIDDEN_BINDING:")) {
+    res.status(403).json({ error: "Forbidden", message: "Uma ou mais campanhas vinculadas não pertencem ao produto." });
+    return;
+  }
+  next(err);
 });
 
 export default router;

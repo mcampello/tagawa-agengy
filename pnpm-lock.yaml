@@ -169,6 +169,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/csv-parser':
+        specifier: workspace:*
+        version: link:../../lib/csv-parser
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db

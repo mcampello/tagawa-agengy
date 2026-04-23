@@ -11,6 +11,7 @@ import KpiGrid from "@/components/perf/KpiGrid";
 import TimeseriesChart from "@/components/perf/TimeseriesChart";
 import PlatformBreakdown from "@/components/perf/PlatformBreakdown";
 import CampaignsTable from "@/components/perf/CampaignsTable";
+import CrossPlatformAnalysis from "@/components/perf/CrossPlatformAnalysis";
 import InsightsPanel from "@/components/perf/InsightsPanel";
 import AlertsPanel from "@/components/perf/AlertsPanel";
 
@@ -121,6 +122,8 @@ export default function ProductDashboard() {
               <PlatformBreakdown data={performance.platforms} />
             </div>
           </div>
+
+          <CrossPlatformAnalysis campaigns={performance.campaigns} />
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">

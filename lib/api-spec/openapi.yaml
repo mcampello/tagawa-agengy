@@ -188,6 +188,33 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Campaign" }
 
+  /campaigns/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateCampaign
+      tags: [campaigns]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateCampaignBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+    delete:
+      operationId: deleteCampaign
+      tags: [campaigns]
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+
   /campaign-mappings:
     get:
       operationId: listCampaignMappings
@@ -466,6 +493,12 @@ components:
           items: { $ref: "#/components/schemas/Platform" }
       required: [id, productId, isoWeek, year, weekStart, weekEnd, status, importedPlatforms]
 
+    UpdateCampaignBody:
+      type: object
+      properties:
+        name: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+
     UpdateWeekStatusBody:
       type: object
       properties:
@@ -607,6 +640,9 @@ components:
         budget: { type: [number, "null"] }
         reach: { type: [integer, "null"] }
         prevSpend: { type: [number, "null"] }
+        prevImpressions: { type: [integer, "null"] }
+        prevClicks: { type: [integer, "null"] }
+        prevConversions: { type: [number, "null"] }
         prevCpa: { type: [number, "null"] }
         prevCtr: { type: [number, "null"] }
         prevCpm: { type: [number, "null"] }

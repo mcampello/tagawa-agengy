@@ -1,11 +1,22 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { GenerateAutoInsightsBody, ChatInsightsBody } from "@workspace/api-zod";
+import { db, productsTable, clientsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { checkAndIncrementRate } from "../lib/rateLimit";
 
 const router: IRouter = Router();
 router.use(requireAuth);
+
+async function userOwnsProduct(userId: string, productId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ uid: clientsTable.userId })
+    .from(productsTable)
+    .innerJoin(clientsTable, eq(clientsTable.id, productsTable.clientId))
+    .where(eq(productsTable.id, productId));
+  return !!row && row.uid === userId;
+}
 
 const MODEL = "claude-sonnet-4-5";
 const RATE_LIMIT = 10;
@@ -18,6 +29,9 @@ Responda em prosa direta, com números formatados em padrão BR (R$ 1.240,50; 12
 
 router.post("/insights/auto", async (req: Request, res: Response) => {
   const body = GenerateAutoInsightsBody.parse(req.body);
+  if (!(await userOwnsProduct(req.user!.id, body.productId))) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
   if (!checkAndIncrementRate(req.user!.id, RATE_LIMIT, RATE_WINDOW_MS)) {
     res.status(429).json({ error: "Rate limit excedido. Tente novamente em alguns minutos." });
     return;
@@ -54,6 +68,9 @@ router.post("/insights/auto", async (req: Request, res: Response) => {
 
 router.post("/insights/chat", async (req: Request, res: Response) => {
   const body = ChatInsightsBody.parse(req.body);
+  if (!(await userOwnsProduct(req.user!.id, body.productId))) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
   if (!checkAndIncrementRate(req.user!.id, RATE_LIMIT, RATE_WINDOW_MS)) {
     res.status(429).json({ error: "Rate limit excedido. Tente novamente em alguns minutos." });
     return;

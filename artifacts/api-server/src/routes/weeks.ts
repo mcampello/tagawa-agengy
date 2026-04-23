@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, weeksTable, importsTable, productsTable, clientsTable } from "@workspace/db";
 import { UpdateWeekStatusBody } from "@workspace/api-zod";
+import { getIsoWeek, isoWeekRange } from "@workspace/csv-parser";
 import { and, eq, desc, asc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -22,6 +23,24 @@ router.get("/weeks", async (req: Request, res: Response) => {
   if (!productId || !(await userOwnsProduct(req.user!.id, productId))) {
     res.status(403).json({ error: "Forbidden" }); return;
   }
+
+  // Bootstrap the current ISO week as `pendente` if it does not yet exist
+  const now = new Date();
+  const { year, week } = getIsoWeek(now);
+  const [existsCurrent] = await db.select({ id: weeksTable.id }).from(weeksTable).where(and(
+    eq(weeksTable.productId, productId),
+    eq(weeksTable.year, year),
+    eq(weeksTable.isoWeek, week),
+  ));
+  if (!existsCurrent) {
+    const range = isoWeekRange(year, week);
+    await db.insert(weeksTable).values({
+      productId, year, isoWeek: week,
+      weekStart: range.start, weekEnd: range.end,
+      status: "pendente",
+    }).onConflictDoNothing();
+  }
+
   const weeks = await db.select().from(weeksTable).where(eq(weeksTable.productId, productId))
     .orderBy(desc(weeksTable.year), desc(weeksTable.isoWeek));
   const imports = await db.select().from(importsTable).where(eq(importsTable.productId, productId));

@@ -107,6 +107,11 @@ export interface Week {
   importedPlatforms: Platform[];
 }
 
+export interface UpdateCampaignBody {
+  name?: string;
+  platform?: Platform;
+}
+
 export interface UpdateWeekStatusBody {
   status: WeekStatus;
   /** @nullable */
@@ -258,6 +263,12 @@ export interface CampaignRow {
   reach?: number | null;
   /** @nullable */
   prevSpend?: number | null;
+  /** @nullable */
+  prevImpressions?: number | null;
+  /** @nullable */
+  prevClicks?: number | null;
+  /** @nullable */
+  prevConversions?: number | null;
   /** @nullable */
   prevCpa?: number | null;
   /** @nullable */

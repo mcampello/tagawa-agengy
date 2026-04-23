@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useGetProduct, useListWeeks, useListCampaigns, useListCampaignMappings, useCreateImport, getGetProductQueryKey, getListCampaignsQueryKey, getListCampaignMappingsQueryKey } from "@workspace/api-client-react";
 import { Loader2, Upload, ChevronRight, Check, AlertCircle } from "lucide-react";
@@ -26,12 +26,15 @@ export default function ProductImport() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [parseResult, setParseResult] = useState<any | null>(null);
   const [isParsing, setIsParsing] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [bindings, setBindings] = useState<Record<string, { createIfMissing: boolean, campaignId: string | null }>>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  const processFile = useCallback((file: File) => {
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      toast({ title: "Arquivo inválido", description: "Selecione um arquivo .csv.", variant: "destructive" });
+      return;
+    }
     setIsParsing(true);
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -39,16 +42,11 @@ export default function ProductImport() {
       try {
         const result = parseCsv(text);
         setParseResult(result);
-        
-        // Auto-match bindings
         const newBindings: typeof bindings = {};
-        result.uniqueCampaigns.forEach(rawName => {
-          const mapping = mappings?.find(m => m.campaignNameRaw === rawName && m.platform === result.platform);
-          if (mapping) {
-            newBindings[rawName] = { createIfMissing: false, campaignId: mapping.campaignId };
-          } else {
-            newBindings[rawName] = { createIfMissing: true, campaignId: null };
-          }
+        result.uniqueCampaigns.forEach((rawName: string) => {
+          const mapping = mappings?.find((m) => m.campaignNameRaw === rawName && m.platform === result.platform);
+          if (mapping) newBindings[rawName] = { createIfMissing: false, campaignId: mapping.campaignId };
+          else newBindings[rawName] = { createIfMissing: true, campaignId: null };
         });
         setBindings(newBindings);
         setStep(2);
@@ -59,6 +57,18 @@ export default function ProductImport() {
       }
     };
     reader.readAsText(file);
+  }, [mappings, toast]);
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) processFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) processFile(file);
   };
 
   const handleBindingChange = (rawName: string, value: string) => {
@@ -127,19 +137,26 @@ export default function ProductImport() {
       </header>
 
       {step === 1 && (
-        <div className="p-12 text-center border-2 border-dashed border-[var(--stroke-2)] bg-[var(--bg-2)] rounded-lg relative hover:bg-[var(--elevate-1)] transition-colors">
+        <div
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={handleDrop}
+          onClick={() => fileInputRef.current?.click()}
+          className={`p-12 text-center border-2 border-dashed rounded-lg relative cursor-pointer transition-colors ${isDragging ? "border-[var(--tg-red)] bg-[var(--tg-red-wash)]" : "border-[var(--stroke-2)] bg-[var(--bg-2)] hover:bg-[var(--elevate-1)]"}`}
+        >
           <Upload className="w-8 h-8 text-[var(--fg-4)] mx-auto mb-4" />
-          <h3 className="text-lg font-medium mb-2">Arraste e solte seu CSV aqui</h3>
+          <h3 className="text-lg font-medium mb-2">{isDragging ? "Solte para carregar" : "Arraste e solte seu CSV aqui"}</h3>
           <p className="text-[var(--fg-3)] mb-6 text-sm">Suporta Meta Ads, Google Ads e TikTok Ads.</p>
-          <div className="relative inline-block">
-            <Button variant="outline" className="pointer-events-none">Procurar Arquivo</Button>
-            <Input 
-              type="file" 
-              accept=".csv" 
-              onChange={handleFileUpload} 
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-          </div>
+          <Button variant="outline" type="button" onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}>
+            Procurar Arquivo
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
           {isParsing && <div className="absolute inset-0 bg-[var(--bg-1)]/50 flex items-center justify-center rounded-lg backdrop-blur-sm"><Loader2 className="w-6 h-6 animate-spin text-[var(--tg-red)]" /></div>}
         </div>
       )}
@@ -169,6 +186,36 @@ export default function ProductImport() {
                 </div>
               </div>
               
+              <div>
+                <div className="text-sm text-[var(--fg-3)] mb-2 mt-2">Prévia (primeiras 5 linhas)</div>
+                <div className="overflow-x-auto rounded-md border border-[var(--stroke-1)]">
+                  <table className="min-w-full text-xs">
+                    <thead className="bg-[var(--bg-1)] text-[var(--fg-3)]">
+                      <tr>
+                        <th className="text-left px-3 py-2 font-medium">Campanha</th>
+                        <th className="text-right px-3 py-2 font-medium">Invest.</th>
+                        <th className="text-right px-3 py-2 font-medium">Impr.</th>
+                        <th className="text-right px-3 py-2 font-medium">Cliques</th>
+                        <th className="text-right px-3 py-2 font-medium">Conv.</th>
+                        <th className="text-left px-3 py-2 font-medium">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {parseResult.records.slice(0, 5).map((r: any, i: number) => (
+                        <tr key={i} className="border-t border-[var(--stroke-1)]">
+                          <td className="px-3 py-2 truncate max-w-[260px]" title={r.campaignNameRaw}>{r.campaignNameRaw}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{(r.spend ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{(r.impressions ?? 0).toLocaleString("pt-BR")}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{(r.clicks ?? 0).toLocaleString("pt-BR")}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{(r.conversions ?? 0).toLocaleString("pt-BR")}</td>
+                          <td className="px-3 py-2 text-[var(--fg-3)]">{r.status ?? "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               {parseResult.warnings?.length > 0 && (
                 <div className="mt-4 p-4 bg-[var(--tg-accent-gold)]/10 text-[var(--tg-accent-gold)] rounded-md flex gap-2 text-sm border border-[var(--tg-accent-gold)]/20">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
