@@ -1,0 +1,636 @@
+# PRD — Tagawa Performance
+**Versão:** 1.4  
+**Data:** Abril 2026  
+**Autor:** Mario Campello (via Claude)  
+**Status:** Revisado — decisões de produto incorporadas
+
+---
+
+## Changelog v1.1
+
+| Decisão | Impacto |
+|---|---|
+| Sistema de tags extraído automaticamente dos nomes de campanha | Nova entidade Tag, parser de tokens, filtros e agrupamentos por tag no dashboard |
+| Conciliação de CSVs duplicados com diff visual | Substitui sobrescrita cega por fluxo de revisão com delta antes da confirmação |
+| Sugestões de UX incorporadas: checklist semanal (S2), memória de mapeamento (S3), alertas determinísticos (S4), alertas de semanas sem dados (S4+) | Novas entidades, regras de estado e componentes de UI |
+| Cadência de import: 1 CSV por plataforma por semana, mesmo dia | Simplifica modelo temporal — períodos nunca se sobrepõem, comparação é sempre semana anterior |
+| Login obrigatório (Replit Auth em dev, Supabase Auth em prod) | Adiciona camada de autenticação e banco de dados persistente |
+| Cadastro de cliente, produto e campanha | Muda o modelo de dados: CSVs são vinculados a entidades, não apenas à sessão |
+| Comparação temporal entre períodos | O sistema precisa armazenar imports históricos e calcular variações |
+| Língua da interface: Português exclusivamente | Remove qualquer necessidade de i18n na v1.0 |
+| Não há limite de volume a tratar agora | Parser deve ser robusto, paginação de UI como melhoria futura |
+
+---
+
+## 1. Visão geral
+
+Tagawa Performance é uma aplicação web multi-cliente para consolidação, qualificação e análise inteligente de dados de mídia paga. O profissional de performance importa CSVs nativos de Meta Ads, Google Ads e TikTok Ads, vincula esses dados a cadastros de clientes, produtos e campanhas, e gera dashboards comparativos com variações temporais, tabelas filtráveis e insights gerados por IA.
+
+**Missão:** Transformar dados brutos de três plataformas distintas em inteligência de campanha acionável, com rastreabilidade histórica e sem dependência de ferramentas de BI externas.
+
+---
+
+## 2. Problema
+
+O analista de performance hoje:
+
+1. Exporta três CSVs separados (Meta, Google, TikTok) com estruturas e nomenclaturas completamente diferentes.
+2. Cola tudo em uma planilha e reconcilia manualmente colunas com nomes distintos para as mesmas métricas (ex: "Valor usado (BRL)" no Meta vs "Custo" no Google vs "Spend" no TikTok).
+3. Cria fórmulas para calcular CPM, CPC, CTR consolidado — métricas que as plataformas calculam de formas ligeiramente diferentes.
+4. Não tem como comparar o período atual com o anterior sem abrir outra planilha do mês passado.
+5. Repete esse processo toda semana ou quinzenalmente, sem rastreabilidade de quem fez o quê e quando.
+
+O resultado: processo lento, propenso a erro, sem histórico confiável e sem tempo para análise real.
+
+---
+
+## 3. Público-alvo
+
+**Usuário primário:** Analista de performance em agência de publicidade ou consultoria, com acesso a múltiplas contas de clientes.
+
+**Perfil:**
+- Familiarizado com exportações nativas das plataformas
+- Sabe o que cada métrica significa
+- Não é desenvolvedor — não quer configurar APIs ou pipelines
+- Trabalha com 3 a 20 clientes simultâneos
+- Apresenta resultados semanalmente ou quinzenalmente
+
+**Usuário secundário (futuro):** Gestor de mídia que quer visão consolidada sem depender do analista para gerar relatório.
+
+---
+
+## 4. Objetivos de negócio
+
+| Objetivo | Métrica de sucesso |
+|---|---|
+| Reduzir tempo de consolidação | De ~2h para <15min por cliente/período |
+| Permitir comparação temporal | Analista enxerga variação semana a semana sem planilha auxiliar |
+| Aumentar rastreabilidade | Todo import tem data, usuário, cliente, produto e campanha associados |
+| Escalar multi-cliente | Um analista gerencia N clientes sem setup adicional por conta |
+
+---
+
+## 5. Modelo de dados
+
+### 5.1 Hierarquia de entidades
+
+```
+Usuário (login)
+  └── Cliente (ex: "Eztec", "Connect Estação João Dias")
+        └── Produto (ex: "A'Yara", "Hub")
+              └── Campanha (ex: "[PMAX][Connect][Heatmap][Conversões]")
+                    └── Import (CSV + plataforma + período)
+                          └── Registros normalizados (linhas do CSV)
+```
+
+### 5.2 Entidade: Cliente
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `user_id` | UUID | FK para usuário |
+| `name` | string | Nome do cliente (ex: "Eztec") |
+| `created_at` | timestamp | Data de criação |
+
+### 5.3 Entidade: Produto
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `client_id` | UUID | FK para cliente |
+| `name` | string | Nome do produto/empreendimento (ex: "A'Yara") |
+| `created_at` | timestamp | Data de criação |
+
+### 5.4 Entidade: Campanha
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `product_id` | UUID | FK para produto |
+| `name` | string | Nome da campanha como vem da plataforma |
+| `platform` | enum | `meta` / `google` / `tiktok` |
+| `created_at` | timestamp | Data de criação |
+
+**Nota:** O cadastro de campanha é semi-automático. Quando um CSV é importado, o sistema detecta os nomes das campanhas e oferece ao usuário a opção de vinculá-las a campanhas já cadastradas ou criar novas. Isso evita duplicatas quando o mesmo nome de campanha aparece em imports diferentes.
+
+
+### 5.5b Entidade: Semana
+
+Representa a existência de uma semana no calendário para um dado produto, independentemente de ter dados importados ou não. É a âncora do histórico temporal.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `product_id` | UUID | FK para produto |
+| `iso_week` | int | Número da semana ISO (ex: 15) |
+| `year` | int | Ano (ex: 2026) |
+| `week_start` | date | Segunda-feira da semana |
+| `week_end` | date | Domingo da semana |
+| `status` | enum | `importada` / `sem_veiculacao` / `pendente` |
+| `no_data_reason` | string | Motivo livre quando status = `sem_veiculacao` (ex: "cliente pausou campanha") |
+| `created_at` | timestamp | Data de criação do registro de semana |
+
+**Regras de estado:**
+- `pendente` — semana existe no calendário mas não tem import e não foi justificada. Gera alerta.
+- `sem_veiculacao` — analista marcou manualmente que não havia veiculação naquela semana. Não gera alerta. Ignorada nas comparações temporais.
+- `importada` — ao menos um CSV foi carregado para aquela semana/produto. Alerta de checklist mostra quais plataformas ainda faltam.
+
+**Como a semana é criada:**
+- Automaticamente ao fazer o primeiro import de um produto (retroativo: cria semanas desde a primeira até a atual)
+- Manualmente pelo analista ao marcar uma semana como "sem veiculação"
+- O sistema cria a semana corrente todo início de semana (segunda-feira) para todos os produtos ativos
+
+**Comparação temporal com gaps:**
+- A variação sempre compara com a semana anterior que tenha status `importada`
+- Semanas `sem_veiculacao` são puladas na comparação
+- Se há 2+ semanas `pendentes` consecutivas, o alerta escala de nível (aviso → crítico)
+
+### 5.5 Entidade: Import
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `product_id` | UUID | FK para produto |
+| `platform` | enum | `meta` / `google` / `tiktok` |
+| `period_start` | date | Data de início do período do CSV |
+| `period_end` | date | Data de fim do período do CSV |
+| `imported_by` | UUID | FK para usuário |
+| `imported_at` | timestamp | Data/hora do import |
+| `iso_week` | int | FK para semana (iso_week + year + product_id) |
+| `row_count` | int | Número de linhas importadas |
+
+### 5.6 Entidade: Registro (linha normalizada)
+
+| Campo canônico | Tipo | Origem Meta | Origem Google | Origem TikTok |
+|---|---|---|---|---|
+| `import_id` | UUID | — | — | — |
+| `campaign_id` | UUID | — | — | — |
+| `campaign_name_raw` | string | Nome da campanha | Campanha | Campaign Name |
+| `status` | string | Veiculação da campanha | Status da campanha | Status |
+| `spend` | decimal | Valor usado (BRL) | Custo | Spend |
+| `impressions` | int | Impressões | Impr. | Impressions |
+| `clicks` | int | — | Cliques | Clicks |
+| `ctr` | decimal | — (calculado) | CTR visível | CTR |
+| `cpm` | decimal | — (calculado) | CPM médio | CPM |
+| `cpc` | decimal | — (calculado) | CPC méd. | CPC |
+| `conversions` | decimal | Resultados | Conversões | Conversions |
+| `cost_per_conversion` | decimal | Custo por resultados | Custo / conv. | Cost Per Conversion |
+| `reach` | int | Alcance | — | — |
+| `budget` | decimal | Orçamento do conjunto | Orçamento | — |
+
+**Campos calculados pelo sistema (quando não vêm nativos):**
+- `ctr` = clicks / impressions × 100
+- `cpm` = (spend / impressions) × 1000
+- `cpc` = spend / clicks
+
+### 5.7 Sistema de tags extraídas de nomes de campanha
+
+Os nomes de campanha seguem uma convenção de nomenclatura com tokens entre colchetes que codificam metadados estruturados. O sistema extrai esses tokens automaticamente e os armazena como tags, permitindo filtros, agrupamentos e análises por dimensões que as plataformas não oferecem nativamente.
+
+**Padrão detectado nos CSVs reais:**
+
+```
+[Tipo de rede][Produto][Formato][Objetivo][Modificadores...]
+```
+
+Exemplos reais:
+- `[PMAX][Connect][Heatmap][Conversões]` → rede=PMAX, produto=Connect, criativo=Heatmap, objetivo=Conversões
+- `[Seach Concorrentes][Connect][Heatmap][Cliques]` → rede=Search, segmentação=Concorrentes, produto=Connect, objetivo=Cliques
+- `[TW][Hub][Search][Institucional]` → rede=TW (TrueView), produto=Hub, formato=Search, tipo=Institucional
+- `[off][TW][Dream View][Display]` → status=Pausada, rede=TW, produto=Dream View, formato=Display
+
+**Tokens com semântica especial detectados:**
+- Status de veiculação: `off`, `Off`, `OFF` → campanha pausada no nome
+- Versão: `v2`, `v3`, `V2`, `#2`, `#3` → iteração da campanha
+- Objetivo: `Conversões`, `Cliques`, `Alcance`, `CPV`, `CPM`, `CPC`
+- Formato/canal: `Search`, `Display`, `Youtube`, `Demand Gen`, `Performance Max`, `Discovery`, `DSA`
+- Modificadores: `Blast`, `Remarketing`, `RMKT`, `Institucional`, `Generica`, `LP`, `Heatmap`
+
+**Entidade: Tag**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `value` | string | Valor do token normalizado (ex: "Search", "Performance Max") |
+| `category` | enum | `rede` / `produto_campanha` / `formato` / `objetivo` / `modificador` / `status` / `versao` / `desconhecido` |
+| `normalized_value` | string | Valor canônico após normalização (ex: "RMKT" → "Remarketing", "Demandgen" → "Demand Gen") |
+| `created_at` | timestamp | Data de criação |
+
+**Entidade: CampanhaTag (N:N)**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `campaign_id` | UUID | FK para campanha |
+| `tag_id` | UUID | FK para tag |
+| `position` | int | Posição do token no nome (1, 2, 3...) |
+| `raw_value` | string | Valor original antes da normalização |
+
+**Parser de tokens — comportamento:**
+- Extrair todos os tokens entre `[` e `]` do `campaign_name_raw`
+- Normalizar casing e variações conhecidas (ver tabela abaixo)
+- Classificar na categoria mais provável pelo valor
+- Tokens não reconhecidos vão para categoria `desconhecido` e são exibidos para o analista categorizar manualmente (enriquece o dicionário progressivamente)
+- Tokens de status (`off`, `OFF`) detectados também fora de colchetes (ex: `OFF [TW][...]`)
+
+**Tabela de normalização de tokens conhecidos:**
+
+| Variações no CSV | Valor canônico | Categoria |
+|---|---|---|
+| `off`, `Off`, `OFF` | `Pausada` | status |
+| `RMKT`, `Rmkt`, `Remarketing` | `Remarketing` | modificador |
+| `Demandgen`, `DemandGen`, `Demand Gen`, `Demand gen` | `Demand Gen` | rede |
+| `Youtube`, `YouTube`, `Youtube CPV` | `YouTube` | rede |
+| `Search`, `Seach` | `Search` | rede |
+| `PMAX`, `PMax`, `Performance Max`, `Perfomance Max` | `Performance Max` | rede |
+| `v2`, `V2`, `v3`, `V3`, `v4` | `V2`, `V3`, `V4` | versao |
+| `#2`, `#3` | `V2`, `V3` | versao |
+| `LP` | `Landing Page` | modificador |
+| `TW` | `TrueView / Google` | rede |
+| `DS3`, `GDN`, `GSP`, `MB` | manter como está | rede |
+| `Blast` | `Blast` | modificador |
+| `Institucional` | `Institucional` | modificador |
+| `Generica` | `Genérica` | modificador |
+| `Heatmap` | `Heatmap` | modificador |
+| `CPM`, `CPC`, `CPV` | manter | objetivo |
+| `Conversões`, `Conversao`, `Conversão` | `Conversão` | objetivo |
+| `Cliques` | `Cliques` | objetivo |
+| `Alcance` | `Alcance` | objetivo |
+
+**Uso das tags na interface:**
+
+Na tabela detalhada: filtro multi-select por tag (ex: mostrar só campanhas com tag "Remarketing" + "Search"). No dashboard: agrupamento por tag — "quanto foi investido em campanhas de Demand Gen vs Search vs Performance Max esta semana?". Nos insights da IA: o contexto inclui as tags para permitir perguntas como "qual formato teve melhor CPA?". Na análise cross-plataforma: comparar a eficiência do mesmo formato (ex: Search) entre Meta, Google e TikTok.
+
+
+---
+
+## 6. Autenticação e ambientes
+
+### 6.1 Desenvolvimento (Replit)
+
+- Usar Replit Auth integrado nativamente
+- Sem configuração de OAuth externa
+- Dados persistidos no banco do Replit (PostgreSQL ou SQLite)
+
+### 6.2 Produção (servidor próprio)
+
+- Supabase Auth (email/senha + magic link)
+- Banco de dados: Supabase PostgreSQL
+- Row Level Security (RLS) ativado — cada usuário só acessa seus próprios clientes e dados
+- Variáveis de ambiente controlam qual provider está ativo (`AUTH_PROVIDER=replit|supabase`)
+
+### 6.3 Fluxo de autenticação
+
+1. Usuário acessa a URL e é redirecionado para login se não autenticado
+2. Após login, é direcionado ao dashboard principal
+3. Sem auto-registro público na v1.0 — contas criadas manualmente pelo admin (ou com invite)
+
+---
+
+## 7. Funcionalidades
+
+### F1 — Cadastro de clientes, produtos e campanhas
+
+**Descrição:** Antes de importar qualquer CSV, o analista precisa ter o cliente e o produto cadastrados. A campanha pode ser criada manualmente ou detectada automaticamente no import.
+
+**Fluxo de cadastro:**
+- Sidebar ou menu lateral com lista de clientes
+- Botão "Novo cliente" → modal simples (apenas nome)
+- Dentro do cliente: lista de produtos → "Novo produto" (nome + cliente)
+- Dentro do produto: lista de campanhas + histórico de imports por semana
+
+**Detecção automática de campanhas no import (S3 — memória de mapeamento):**
+- Após upload do CSV, o sistema lista os nomes únicos de campanha encontrados
+- Para cada nome: verificar se já existe mapeamento salvo (`campaign_name_raw → campaign_id`) para aquela plataforma
+- Se existe mapeamento: vincular automaticamente, sem interação do analista
+- Se não existe: exibir apenas os nomes novos para vinculação manual — "Campanha nova — criar" ou "Vincular a existente"
+- Após a vinculação, salvar o mapeamento para uso futuro
+- A partir da segunda semana, o fluxo de vinculação é zero para campanhas recorrentes
+
+**Entidade: Mapeamento de campanha**
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | UUID | Chave primária |
+| `product_id` | UUID | FK para produto |
+| `platform` | enum | `meta` / `google` / `tiktok` |
+| `campaign_name_raw` | string | Nome exato como vem no CSV |
+| `campaign_id` | UUID | FK para campanha cadastrada |
+| `created_at` | timestamp | Data do primeiro mapeamento |
+
+**Gestão de semanas sem dados:**
+- Na tela do produto, o histórico de semanas mostra todas as semanas desde o primeiro import
+- Semanas `pendentes` exibem botão "Marcar como sem veiculação" → abre modal com campo de motivo livre
+- Semanas `sem_veiculacao` exibem o motivo e ícone diferenciado — sem alerta
+- Analista pode desfazer o status `sem_veiculacao` e importar os dados posteriormente
+
+---
+
+### F2 — Upload e parsing de CSVs
+
+**Descrição:** O usuário faz upload de até 3 arquivos CSV (um por plataforma) vinculados a um produto específico e um período.
+
+**Comportamento:**
+- Sempre contextualizado: "Você está importando dados para: [Cliente] > [Produto]"
+- Área de drag-and-drop com zonas por plataforma ou detecção automática
+- Detecção automática da plataforma por fingerprint de colunas
+- Google Ads: pular automaticamente as linhas de meta (detectar "Relatório de campanha" na linha 1)
+- Normalizar encoding (UTF-8, UTF-8 BOM, Latin-1)
+- Extrair período automaticamente do CSV (Meta: colunas de data; Google: linha 2; TikTok: coluna Date)
+- Preview de 5 linhas após importação com status e contagem
+- Alertas inline para colunas não reconhecidas (não travar o upload)
+- Registrar o import no banco com data, usuário, produto e período
+
+**Regra de cadência semanal:**
+- Cada produto aceita exatamente 1 import por plataforma por semana
+- A semana é identificada pela segunda-feira de início do período (ISO week)
+- Se já existe um import para o mesmo produto + plataforma + semana: o sistema oferece apenas a opção de substituir (sobrescrever), nunca manter ambos
+- Ao sobrescrever, os registros anteriores daquela semana são deletados e substituídos pelos novos
+- O sistema exibe o histórico de imports como lista de semanas: "Semana 14 (31 mar – 6 abr)", "Semana 15 (7–13 abr)"
+
+---
+
+### F2b — Checklist semanal na sidebar (S2)
+
+**Descrição:** A sidebar exibe o status de import da semana atual para cada produto, funcionando como checklist de rotina do analista.
+
+**Indicador visual por produto:**
+- Verde (●) — três plataformas importadas na semana corrente
+- Amarelo (●) — import parcial: 1 ou 2 plataformas importadas
+- Cinza (○) — nenhum import na semana corrente, mas semana marcada como `sem_veiculacao`
+- Vermelho (●) — semana corrente `pendente` sem justificativa
+
+**Comportamento:**
+- O indicador atualiza em tempo real após cada import
+- Hover sobre o indicador mostra tooltip: "Meta ✓ / Google ✗ / TikTok ✓"
+- Clicar no indicador vermelho ou amarelo abre diretamente a tela de import daquele produto
+- Produtos com status vermelho sobem automaticamente ao topo da lista na sidebar
+
+**Home do analista:**
+- Tela inicial (sem produto selecionado) exibe cards de todos os produtos com o mesmo sistema de indicadores
+- Cards ordenados por criticidade: vermelhos primeiro, amarelos depois, verdes por último
+- Cada card mostra: nome do produto, cliente, semana atual, status por plataforma e maior alerta ativo
+
+---
+
+### F4b — Alertas determinísticos (S4)
+
+**Descrição:** Faixa de alertas no topo do dashboard de cada produto, gerada por regras fixas sem IA, disponível instantaneamente ao carregar os dados.
+
+**Alertas de performance (calculados sobre os dados da semana selecionada vs anterior):**
+
+| Alerta | Regra | Nível |
+|---|---|---|
+| CPA disparou | CPA aumentou > 30% vs semana anterior | Crítico |
+| CTR em queda | CTR caiu > 20% vs semana anterior | Aviso |
+| Verba esgotada | Campanha atingiu 100% do orçamento antes do fim da semana | Aviso |
+| Campanha zumbi | Campanha ativa com 0 conversões e spend > R$ 50 | Aviso |
+| Sem cliques | Campanha ativa com 0 cliques nos dados da semana | Crítico |
+| CPM acima da média | CPM > 2× a média das outras campanhas da mesma plataforma | Informativo |
+| Oportunidade de escala | CTR no top 20% + CPA abaixo da média + verba < 50% do orçamento | Positivo |
+
+**Alertas de dados faltantes (calculados sobre o histórico de semanas):**
+
+| Alerta | Regra | Nível |
+|---|---|---|
+| Semana pendente | 1 semana sem import e sem justificativa | Aviso |
+| Gap de dados | 2 semanas consecutivas pendentes | Crítico |
+| Gap prolongado | 3+ semanas consecutivas pendentes | Crítico — destaque no card da home |
+| Plataforma faltando | Semana atual tem import de 1 ou 2 plataformas, falta ao menos uma | Aviso |
+| Import atrasado | Segunda-feira e a semana anterior ainda não tem import completo | Aviso |
+
+**Comportamento da faixa de alertas:**
+- Exibida no topo do dashboard, colapsável
+- Alertas críticos não colapsam automaticamente — precisam de ação
+- Cada alerta tem link direto para a campanha ou semana envolvida
+- Alertas de dados faltantes incluem botão "Importar agora" ou "Marcar sem veiculação"
+- Alertas são persistidos no banco — histórico de alertas por produto disponível na v1.1
+
+
+---
+
+### F3 — Dashboard do produto
+
+**Descrição:** View principal ao selecionar um produto. Mostra performance do período mais recente com comparação ao período anterior.
+
+**Seletor de período:**
+- Dropdown com as semanas importadas para aquele produto (ex: "Semana 14 — 31 mar a 6 abr", "Semana 15 — 7 a 13 abr")
+- Ordenadas da mais recente para a mais antiga
+- Por padrão: semana mais recente selecionada, comparação automática com a semana anterior
+- Modo comparativo sempre ativo quando há pelo menos 2 semanas importadas
+
+**Faixa de KPIs com variação:**
+- Total investido | variação % vs período anterior (↑ verde / ↓ vermelho)
+- Total de impressões | variação %
+- Total de cliques | variação %
+- CPM médio ponderado | variação %
+- CPC médio ponderado | variação %
+- Total de conversões | variação %
+- CPA médio | variação %
+
+**Regra de variação:** O sistema compara automaticamente a semana selecionada com a semana imediatamente anterior. Se não houver semana anterior para aquela plataforma/produto, os campos de variação ficam em branco com label "sem período anterior".
+
+**Gráfico de distribuição de verba:** Donut com % por plataforma no período selecionado
+
+**Gráfico de tendência temporal:** Linha com investimento total por período importado (histórico acumulado)
+
+**Tabela comparativa por plataforma:** Período atual vs período anterior, coluna por coluna
+
+---
+
+### F4 — Tabela detalhada com filtros e ordenação
+
+**Descrição:** Visão granular por campanha, com filtros dinâmicos e ordenação.
+
+**Funcionalidades:**
+- Todas as campanhas do produto selecionado, no período selecionado
+- Coluna "Plataforma" com badge colorido
+- Colunas de variação (∆%) quando modo comparativo ativado
+- Ordenação por qualquer coluna
+- Filtros: plataforma, status, range de spend, busca por nome
+- Toggle para mostrar/ocultar colunas
+- Exportar tabela filtrada como CSV
+
+**Colunas padrão visíveis:**
+Plataforma, Campanha, Status, Investimento, ∆ Investimento, Impressões, Cliques, CTR, CPM, CPC, Conversões, CPA
+
+**Colunas extras (ocultas por padrão):**
+Alcance, Orçamento, ROAS, Taxa de conversão, ∆ CPM, ∆ CTR, ∆ CPA
+
+---
+
+### F5 — Análise cross-plataforma
+
+**Descrição:** Visualizações específicas para comparar eficiência entre plataformas.
+
+**Scatter plot Investimento × Conversões:** Cada ponto é uma campanha, colorida por plataforma. Tamanho = impressões. Identifica campanhas com alto ROI e campanhas que gastam sem converter.
+
+**Gráfico de eficiência CPM × CTR:** Quadrante: CPM baixo + CTR alto = campanhas mais eficientes.
+
+**Ranking por CPA:** Top/bottom 10 campanhas por custo por conversão.
+
+---
+
+### F6 — Insights gerados por IA
+
+**Descrição:** Painel de insights automáticos + chat em linguagem natural contra os dados do produto/período selecionado.
+
+**Insights automáticos (gerados no carregamento):**
+- Plataforma com melhor CPM
+- Plataforma com melhor CPA
+- Campanhas ativas sem nenhuma conversão ("campanhas zumbi")
+- Campanha com melhor CTR relativo ao investimento (oportunidade de escala)
+- Maiores variações vs período anterior (positivas e negativas)
+- Alerta de campanhas pausadas com histórico de boa performance
+
+**Chat livre:**
+- Perguntas em linguagem natural contra os dados reais do produto
+- Contexto enviado: dataset normalizado + metadados do produto/período
+- Modelo: `claude-sonnet-4-20250514`
+- Para datasets grandes: enviar agregados por plataforma + top/bottom 10 campanhas
+
+---
+
+## 8. Arquitetura técnica
+
+### Stack
+
+| Camada | Dev (Replit) | Prod (servidor próprio) |
+|---|---|---|
+| Frontend | React + Vite | React + Vite (build estático) |
+| Estilo | Tailwind CSS | Tailwind CSS |
+| Auth | Replit Auth | Supabase Auth |
+| Banco de dados | Replit DB / PostgreSQL | Supabase PostgreSQL |
+| ORM | Drizzle ORM | Drizzle ORM |
+| Parsing CSV | PapaParse | PapaParse (client-side) |
+| Visualizações | Recharts | Recharts |
+| IA | Anthropic API | Anthropic API |
+| Backend/API | Express.js ou Hono | Express.js ou Hono |
+
+### Variáveis de ambiente
+
+```
+AUTH_PROVIDER=replit|supabase
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+ANTHROPIC_API_KEY=
+DATABASE_URL=
+```
+
+### Fluxo de dados
+
+```
+Upload CSV (browser)
+  → PapaParse (client-side)
+  → Normalização para schema canônico (client-side)
+  → POST /api/imports (backend)
+    → Validação + inserção no banco
+    → Vinculação de campanhas
+  → Retorna import_id
+  → Frontend busca dados via GET /api/products/:id/performance?period=...
+  → Renderiza dashboard + dispara chamada para insights IA
+```
+
+### Segurança
+
+- Chave Anthropic apenas no backend (nunca exposta ao frontend)
+- CSVs processados no browser (PapaParse roda client-side) — dados de campanha nunca sobem como arquivo para o servidor
+- RLS no Supabase garante isolamento entre usuários
+- Rate limiting nas rotas de IA (máximo 10 chamadas por usuário por hora na v1.0)
+
+---
+
+## 9. UX e design
+
+### Estrutura de navegação
+
+```
+Sidebar
+  ├── [Lista de clientes]
+  │     └── [Lista de produtos]
+  ├── + Novo cliente
+  └── Configurações
+
+Área principal
+  ├── [Sem produto selecionado] → Tela de boas-vindas + instruções
+  └── [Produto selecionado]
+        ├── Tab: Dashboard
+        ├── Tab: Tabela detalhada
+        ├── Tab: Cross-plataforma
+        └── Tab: Insights IA
+```
+
+### Estados da aplicação
+
+1. **Não autenticado:** Tela de login
+2. **Sem clientes:** Onboarding — "Crie seu primeiro cliente para começar"
+3. **Cliente sem produto:** Prompt para criar produto
+4. **Produto sem imports:** Instruções de upload com guia de exportação por plataforma
+5. **Import em progresso:** Progresso de parsing + vinculação de campanhas
+6. **Dashboard pronto:** View completa com todos os componentes
+7. **Carregando insights:** "Analisando suas campanhas..."
+8. **Erro de parsing:** Mensagem inline com detalhe + sugestão
+
+### Paleta de identidade
+
+- Tema padrão: dark mode
+- Primária: âmbar/laranja como acento (remetendo à performance)
+- Plataformas: Meta `#0866FF`, Google `#4285F4`, TikTok `#EE1D52`
+- Interface em Português exclusivamente
+
+---
+
+## 10. Critérios de aceite da v1.0
+
+- [ ] Login funciona via Replit Auth em dev e Supabase Auth em prod
+- [ ] Cadastro de cliente, produto e campanha persiste no banco
+- [ ] Upload do CSV do Meta é parseado corretamente (100% dos exports reais testados)
+- [ ] Upload do CSV do Google pula as linhas de meta automaticamente
+- [ ] Upload do CSV do TikTok (custom report) é parseado corretamente
+- [ ] Período é extraído automaticamente do CSV em todas as plataformas
+- [ ] Dashboard KPI total bate com soma manual das campanhas
+- [ ] Variação % entre períodos é calculada corretamente
+- [ ] Checklist semanal na sidebar reflete status correto de import em tempo real
+- [ ] Mapeamento de campanha é reutilizado automaticamente a partir da segunda semana
+- [ ] Tags são extraídas automaticamente dos nomes de campanha no import
+- [ ] Normalização de tokens conhecidos funciona (ex: "Demandgen" → "Demand Gen", "RMKT" → "Remarketing")
+- [ ] Filtro por tag na tabela detalhada funciona corretamente
+- [ ] Tela de conciliação exibe diff correto ao reimportar a mesma semana
+- [ ] Import idêntico é detectado e exibe mensagem simplificada
+- [ ] Log de conciliação registra versão escolhida e delta
+- [ ] Semanas pendentes geram alertas corretos por nível
+- [ ] Semana marcada como "sem veiculação" não gera alerta e é pulada na comparação temporal
+- [ ] Import de semana retroativa atualiza o checklist corretamente
+- [ ] Faixa de alertas determinísticos aparece em menos de 1 segundo (sem chamada de IA)
+- [ ] Filtro por plataforma na tabela funciona
+- [ ] Ordenação por CPM e CPC funciona em ordem crescente e decrescente
+- [ ] Insights da IA são gerados em menos de 15 segundos
+- [ ] Chat responde com dados reais do produto/período selecionado
+- [ ] RLS impede um usuário de acessar dados de outro
+- [ ] Sistema funciona sem erros no Chrome, Firefox e Safari (últimas 2 versões)
+- [ ] Interface 100% em Português
+
+---
+
+## 11. Roadmap pós v1.0
+
+| Versão | Funcionalidade |
+|---|---|
+| 1.1 | Exportação de relatório em PDF formatado com logo do cliente |
+| 1.2 | Convite de usuários por agência (multi-seat) |
+| 1.3 | Conexão via API com Meta e Google (sem exportação manual) |
+| 2.0 | Alertas automáticos (campanha pausou, orçamento esgotando, queda de CTR) |
+| 2.1 | Integração com TikTok Ads API |
+| 2.2 | Dashboard compartilhável por link (read-only para o cliente final) |
+
+---
+
+## 12. Perguntas em aberto (resolvidas)
+
+| Pergunta | Decisão |
+|---|---|
+| Login obrigatório? | Sim — Replit Auth em dev, Supabase em prod |
+| Limite de volume de campanhas? | Não tratar agora, paginação futura |
+| Língua da interface? | Português exclusivamente |
+| Comparação temporal? | Sim — sistema armazena histórico e calcula variações |
+| Cadência de import? | 1 CSV por plataforma por semana, mesmo dia. Semana como unidade de período. Sobrescrita ao reimportar a mesma semana. |
+| Nome do cliente nos exports? | Sim — cadastro estruturado de cliente > produto > campanha |
