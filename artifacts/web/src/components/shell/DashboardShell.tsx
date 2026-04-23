@@ -318,7 +318,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 
       {/* Right-side panel — AI insights & other contextual content. */}
       <aside
-        className={`${rightOpen ? "w-[420px]" : "w-0"} border-l border-[var(--stroke-1)] bg-[var(--bg-2)] shrink-0 transition-[width] duration-200 ease-out overflow-hidden flex flex-col`}
+        className={`${rightOpen ? "w-[340px]" : "w-0"} border-l border-[var(--stroke-1)] bg-[var(--bg-2)] shrink-0 transition-[width] duration-200 ease-out overflow-hidden flex flex-col`}
         aria-hidden={!rightOpen}
       >
         {rightEntry && (
