@@ -96,7 +96,12 @@ export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResu
   // Track period via per-row dates if present
   let minDate: Date | null = null;
   let maxDate: Date | null = null;
-  const dateAliases = ["dia", "date", "data", "day"];
+  const dateAliases = [
+    "dia", "date", "data", "day",
+    // Meta exports often carry per-row report period bounds:
+    "início dos relatórios", "inicio dos relatorios", "reporting starts",
+    "encerramento dos relatórios", "encerramento dos relatorios", "reporting ends",
+  ];
 
   for (const row of parsed.data) {
     if (!row) continue;

@@ -15,9 +15,25 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * @summary Get current authenticated user
+ * @summary Get current authenticated user (legacy alias of /auth/me)
  */
 export const GetCurrentAuthUserResponse = zod.object({
+  user: zod.union([
+    zod.object({
+      id: zod.string(),
+      email: zod.string().nullish(),
+      firstName: zod.string().nullish(),
+      lastName: zod.string().nullish(),
+      profileImageUrl: zod.string().nullish(),
+    }),
+    zod.null(),
+  ]),
+});
+
+/**
+ * @summary Get current authenticated user
+ */
+export const GetAuthMeResponse = zod.object({
   user: zod.union([
     zod.object({
       id: zod.string(),
@@ -490,3 +506,185 @@ export const GetOverviewResponseItem = zod.object({
   statusColor: zod.enum(["green", "yellow", "gray", "red"]),
 });
 export const GetOverviewResponse = zod.array(GetOverviewResponseItem);
+
+export const PreviewImportBody = zod.object({
+  clientId: zod.string(),
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  csvText: zod.string().describe("Raw CSV file contents."),
+});
+
+export const PreviewImportResponse = zod.object({
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  isoWeek: zod.number().nullish(),
+  year: zod.number().nullish(),
+  weekStart: zod.string().nullish(),
+  weekEnd: zod.string().nullish(),
+  periodStart: zod.string().nullish(),
+  periodEnd: zod.string().nullish(),
+  warnings: zod.array(zod.string()),
+  campaigns: zod.array(
+    zod.object({
+      campaignNameRaw: zod.string(),
+      ignoredByDefault: zod.boolean(),
+      status: zod.string().nullish(),
+      metrics: zod.object({
+        campaignNameRaw: zod.string(),
+        status: zod.string().nullish(),
+        spend: zod.number(),
+        impressions: zod.number(),
+        clicks: zod.number(),
+        ctr: zod.number().nullish(),
+        cpm: zod.number().nullish(),
+        cpc: zod.number().nullish(),
+        conversions: zod.number(),
+        costPerConversion: zod.number().nullish(),
+        reach: zod.number().nullish(),
+        budget: zod.number().nullish(),
+      }),
+      productSuggestions: zod.array(
+        zod
+          .object({
+            id: zod.string(),
+            label: zod.string(),
+            similarity: zod
+              .number()
+              .describe("0-1 similarity score, 1.0 = exact match."),
+          })
+          .describe(
+            "Match suggestion against an existing record (product or tag).",
+          ),
+      ),
+      tokens: zod.array(
+        zod.object({
+          rawValue: zod.string(),
+          normalizedValue: zod.string(),
+          suggestedCategoryId: zod.string().nullish(),
+          suggestedCategoryName: zod.string().nullish(),
+          tagSuggestions: zod.array(
+            zod
+              .object({
+                id: zod.string(),
+                label: zod.string(),
+                similarity: zod
+                  .number()
+                  .describe("0-1 similarity score, 1.0 = exact match."),
+              })
+              .describe(
+                "Match suggestion against an existing record (product or tag).",
+              ),
+          ),
+        }),
+      ),
+    }),
+  ),
+  existingProducts: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+    }),
+  ),
+  existingCategories: zod.array(
+    zod.object({
+      id: zod.string(),
+      clientId: zod.string(),
+      name: zod.string(),
+      isSystem: zod.boolean(),
+    }),
+  ),
+  existingTags: zod.array(
+    zod.object({
+      id: zod.string(),
+      value: zod.string(),
+      normalizedValue: zod.string(),
+      categoryId: zod.string(),
+      categoryName: zod.string(),
+    }),
+  ),
+});
+
+export const ConfirmImportBody = zod.object({
+  clientId: zod.string(),
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  isoWeek: zod.number(),
+  year: zod.number(),
+  weekStart: zod.string(),
+  weekEnd: zod.string(),
+  periodStart: zod.string(),
+  periodEnd: zod.string(),
+  overwrite: zod.boolean().optional(),
+  campaigns: zod.array(
+    zod.object({
+      campaignNameRaw: zod.string(),
+      product: zod
+        .object({
+          existingId: zod.string().nullish(),
+          newName: zod.string().nullish(),
+        })
+        .describe(
+          "Reference to either an existing record (existingId) or a new one (newName\/newValue).",
+        ),
+      metrics: zod.object({
+        campaignNameRaw: zod.string(),
+        status: zod.string().nullish(),
+        spend: zod.number(),
+        impressions: zod.number(),
+        clicks: zod.number(),
+        ctr: zod.number().nullish(),
+        cpm: zod.number().nullish(),
+        cpc: zod.number().nullish(),
+        conversions: zod.number(),
+        costPerConversion: zod.number().nullish(),
+        reach: zod.number().nullish(),
+        budget: zod.number().nullish(),
+      }),
+      tags: zod.array(
+        zod.object({
+          rawValue: zod.string(),
+          category: zod
+            .object({
+              existingId: zod.string().nullish(),
+              newName: zod.string().nullish(),
+            })
+            .describe(
+              "Reference to either an existing record (existingId) or a new one (newName\/newValue).",
+            ),
+          tag: zod
+            .object({
+              existingId: zod.string().nullish(),
+              newName: zod.string().nullish(),
+            })
+            .describe(
+              "Reference to either an existing record (existingId) or a new one (newName\/newValue).",
+            ),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const ConfirmImportResponse = zod.object({
+  results: zod.array(
+    zod.object({
+      productId: zod.string(),
+      productName: zod.string(),
+      importId: zod.string(),
+      weekId: zod.string(),
+      rowCount: zod.number(),
+      overwritten: zod.boolean(),
+    }),
+  ),
+});
+
+export const ListTagCategoriesQueryParams = zod.object({
+  clientId: zod.coerce.string(),
+});
+
+export const ListTagCategoriesResponseItem = zod.object({
+  id: zod.string(),
+  clientId: zod.string(),
+  name: zod.string(),
+  isSystem: zod.boolean(),
+});
+export const ListTagCategoriesResponse = zod.array(
+  ListTagCategoriesResponseItem,
+);

@@ -25,6 +25,9 @@ import type {
   ChatInsightsBody,
   ChatInsightsResponse,
   Client,
+  ConfirmImportBody,
+  ConfirmImportConflict,
+  ConfirmImportResponse,
   CreateCampaignBody,
   CreateClientBody,
   CreateImportBody,
@@ -39,12 +42,16 @@ import type {
   ListCampaignsParams,
   ListImportsParams,
   ListProductsParams,
+  ListTagCategoriesParams,
   ListWeeksParams,
   OkResponse,
   OverviewCard,
   PerformanceBundle,
   PersistAlertsBody,
+  PreviewImportBody,
+  PreviewImportResponse,
   Product,
+  TagCategory,
   UpdateCampaignBody,
   UpdateWeekStatusBody,
   Week,
@@ -135,7 +142,7 @@ export function useHealthCheck<
 }
 
 /**
- * @summary Get current authenticated user
+ * @summary Get current authenticated user (legacy alias of /auth/me)
  */
 export const getGetCurrentAuthUserUrl = () => {
   return `/api/auth/user`;
@@ -186,7 +193,7 @@ export type GetCurrentAuthUserQueryResult = NonNullable<
 export type GetCurrentAuthUserQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get current authenticated user
+ * @summary Get current authenticated user (legacy alias of /auth/me)
  */
 
 export function useGetCurrentAuthUser<
@@ -201,6 +208,146 @@ export function useGetCurrentAuthUser<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetCurrentAuthUserQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get current authenticated user
+ */
+export const getGetAuthMeUrl = () => {
+  return `/api/auth/me`;
+};
+
+export const getAuthMe = async (
+  options?: RequestInit,
+): Promise<GetCurrentAuthUserResponse> => {
+  return customFetch<GetCurrentAuthUserResponse>(getGetAuthMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAuthMeQueryKey = () => {
+  return [`/api/auth/me`] as const;
+};
+
+export const getGetAuthMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuthMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAuthMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuthMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthMe>>> = ({
+    signal,
+  }) => getAuthMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAuthMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAuthMe>>
+>;
+export type GetAuthMeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get current authenticated user
+ */
+
+export function useGetAuthMe<
+  TData = Awaited<ReturnType<typeof getAuthMe>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAuthMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAuthMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Log out and end the OIDC session
+ */
+export const getAuthLogoutUrl = () => {
+  return `/api/auth/logout`;
+};
+
+export const authLogout = async (options?: RequestInit): Promise<unknown> => {
+  return customFetch<unknown>(getAuthLogoutUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAuthLogoutQueryKey = () => {
+  return [`/api/auth/logout`] as const;
+};
+
+export const getAuthLogoutQueryOptions = <
+  TData = Awaited<ReturnType<typeof authLogout>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof authLogout>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAuthLogoutQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof authLogout>>> = ({
+    signal,
+  }) => authLogout({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof authLogout>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type AuthLogoutQueryResult = NonNullable<
+  Awaited<ReturnType<typeof authLogout>>
+>;
+export type AuthLogoutQueryError = ErrorType<void>;
+
+/**
+ * @summary Log out and end the OIDC session
+ */
+
+export function useAuthLogout<
+  TData = Awaited<ReturnType<typeof authLogout>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof authLogout>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getAuthLogoutQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -2148,6 +2295,256 @@ export function useGetOverview<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetOverviewQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getPreviewImportUrl = () => {
+  return `/api/imports/preview`;
+};
+
+export const previewImport = async (
+  previewImportBody: PreviewImportBody,
+  options?: RequestInit,
+): Promise<PreviewImportResponse> => {
+  return customFetch<PreviewImportResponse>(getPreviewImportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(previewImportBody),
+  });
+};
+
+export const getPreviewImportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewImport>>,
+    TError,
+    { data: BodyType<PreviewImportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewImport>>,
+  TError,
+  { data: BodyType<PreviewImportBody> },
+  TContext
+> => {
+  const mutationKey = ["previewImport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewImport>>,
+    { data: BodyType<PreviewImportBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewImport>>
+>;
+export type PreviewImportMutationBody = BodyType<PreviewImportBody>;
+export type PreviewImportMutationError = ErrorType<unknown>;
+
+export const usePreviewImport = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewImport>>,
+    TError,
+    { data: BodyType<PreviewImportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewImport>>,
+  TError,
+  { data: BodyType<PreviewImportBody> },
+  TContext
+> => {
+  return useMutation(getPreviewImportMutationOptions(options));
+};
+
+export const getConfirmImportUrl = () => {
+  return `/api/imports/confirm`;
+};
+
+export const confirmImport = async (
+  confirmImportBody: ConfirmImportBody,
+  options?: RequestInit,
+): Promise<ConfirmImportResponse> => {
+  return customFetch<ConfirmImportResponse>(getConfirmImportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(confirmImportBody),
+  });
+};
+
+export const getConfirmImportMutationOptions = <
+  TError = ErrorType<ConfirmImportConflict>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmImport>>,
+    TError,
+    { data: BodyType<ConfirmImportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmImport>>,
+  TError,
+  { data: BodyType<ConfirmImportBody> },
+  TContext
+> => {
+  const mutationKey = ["confirmImport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmImport>>,
+    { data: BodyType<ConfirmImportBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return confirmImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmImport>>
+>;
+export type ConfirmImportMutationBody = BodyType<ConfirmImportBody>;
+export type ConfirmImportMutationError = ErrorType<ConfirmImportConflict>;
+
+export const useConfirmImport = <
+  TError = ErrorType<ConfirmImportConflict>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmImport>>,
+    TError,
+    { data: BodyType<ConfirmImportBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmImport>>,
+  TError,
+  { data: BodyType<ConfirmImportBody> },
+  TContext
+> => {
+  return useMutation(getConfirmImportMutationOptions(options));
+};
+
+export const getListTagCategoriesUrl = (params: ListTagCategoriesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/tag-categories?${stringifiedParams}`
+    : `/api/tag-categories`;
+};
+
+export const listTagCategories = async (
+  params: ListTagCategoriesParams,
+  options?: RequestInit,
+): Promise<TagCategory[]> => {
+  return customFetch<TagCategory[]>(getListTagCategoriesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListTagCategoriesQueryKey = (
+  params?: ListTagCategoriesParams,
+) => {
+  return [`/api/tag-categories`, ...(params ? [params] : [])] as const;
+};
+
+export const getListTagCategoriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTagCategories>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListTagCategoriesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listTagCategories>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListTagCategoriesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listTagCategories>>
+  > = ({ signal }) => listTagCategories(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTagCategories>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListTagCategoriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTagCategories>>
+>;
+export type ListTagCategoriesQueryError = ErrorType<unknown>;
+
+export function useListTagCategories<
+  TData = Awaited<ReturnType<typeof listTagCategories>>,
+  TError = ErrorType<unknown>,
+>(
+  params: ListTagCategoriesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listTagCategories>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListTagCategoriesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

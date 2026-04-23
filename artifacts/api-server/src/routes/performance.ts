@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, recordsTable, weeksTable, campaignsTable, campaignTagsTable, tagsTable, alertsTable, productsTable, clientsTable } from "@workspace/db";
+import { db, recordsTable, weeksTable, campaignsTable, campaignTagsTable, tagsTable, tagCategoriesTable, alertsTable, productsTable, clientsTable } from "@workspace/db";
 import { PersistAlertsBody } from "@workspace/api-zod";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -159,10 +159,11 @@ router.get("/performance", async (req: Request, res: Response) => {
       id: tagsTable.id,
       value: tagsTable.value,
       normalizedValue: tagsTable.normalizedValue,
-      category: tagsTable.category,
+      category: tagCategoriesTable.name,
     })
     .from(campaignTagsTable)
     .innerJoin(tagsTable, eq(tagsTable.id, campaignTagsTable.tagId))
+    .innerJoin(tagCategoriesTable, eq(tagCategoriesTable.id, tagsTable.categoryId))
     .where(sql`${campaignTagsTable.campaignId} IN (${sql.join(campaignIds.map(id => sql`${id}`), sql`,`)})`);
   const tagsByCampaign: Record<string, { id: string; value: string; normalizedValue: string; category: string }[]> = {};
   for (const t of tagRows) (tagsByCampaign[t.campaignId] ??= []).push({ id: t.id, value: t.value, normalizedValue: t.normalizedValue, category: t.category });

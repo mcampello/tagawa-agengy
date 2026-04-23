@@ -398,6 +398,58 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/OverviewCard" }
 
+
+  /imports/preview:
+    post:
+      operationId: previewImport
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewImportBody" }
+      responses:
+        "200":
+          description: Preview parsed CSV with suggestions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreviewImportResponse" }
+
+  /imports/confirm:
+    post:
+      operationId: confirmImport
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmImportBody" }
+      responses:
+        "200":
+          description: Import committed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfirmImportResponse" }
+        "409":
+          description: Conflict — existing import for some product/platform/week
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfirmImportConflict" }
+
+  /tag-categories:
+    get:
+      operationId: listTagCategories
+      tags: [imports]
+      parameters:
+        - { in: query, name: clientId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Tag categories for client
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TagCategory" }
 components:
   schemas:
     HealthStatus:
@@ -789,3 +841,174 @@ components:
         warningAlertCount: { type: integer }
         statusColor: { type: string, enum: [green, yellow, gray, red] }
       required: [productId, productName, clientId, clientName, currentWeekStatus, importedPlatforms, criticalAlertCount, warningAlertCount, statusColor]
+
+    TagCategory:
+      type: object
+      properties:
+        id: { type: string }
+        clientId: { type: string }
+        name: { type: string }
+        isSystem: { type: boolean }
+      required: [id, clientId, name, isSystem]
+
+    PreviewImportBody:
+      type: object
+      properties:
+        clientId: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        csvText: { type: string, description: "Raw CSV file contents." }
+      required: [clientId, platform, csvText]
+
+    PreviewImportSuggestion:
+      type: object
+      description: Match suggestion against an existing record (product or tag).
+      properties:
+        id: { type: string }
+        label: { type: string }
+        similarity: { type: number, description: "0-1 similarity score, 1.0 = exact match." }
+      required: [id, label, similarity]
+
+    PreviewImportTagToken:
+      type: object
+      properties:
+        rawValue: { type: string }
+        normalizedValue: { type: string }
+        suggestedCategoryId: { type: [string, "null"] }
+        suggestedCategoryName: { type: [string, "null"] }
+        tagSuggestions:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewImportSuggestion" }
+      required: [rawValue, normalizedValue, tagSuggestions]
+
+    PreviewImportCampaign:
+      type: object
+      properties:
+        campaignNameRaw: { type: string }
+        ignoredByDefault: { type: boolean }
+        status: { type: [string, "null"] }
+        metrics: { $ref: "#/components/schemas/NormalizedRecord" }
+        productSuggestions:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewImportSuggestion" }
+        tokens:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewImportTagToken" }
+      required: [campaignNameRaw, ignoredByDefault, metrics, productSuggestions, tokens]
+
+    PreviewImportResponse:
+      type: object
+      properties:
+        platform: { $ref: "#/components/schemas/Platform" }
+        isoWeek: { type: [integer, "null"] }
+        year: { type: [integer, "null"] }
+        weekStart: { type: [string, "null"] }
+        weekEnd: { type: [string, "null"] }
+        periodStart: { type: [string, "null"] }
+        periodEnd: { type: [string, "null"] }
+        warnings:
+          type: array
+          items: { type: string }
+        campaigns:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewImportCampaign" }
+        existingProducts:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+            required: [id, name]
+        existingCategories:
+          type: array
+          items: { $ref: "#/components/schemas/TagCategory" }
+        existingTags:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              value: { type: string }
+              normalizedValue: { type: string }
+              categoryId: { type: string }
+              categoryName: { type: string }
+            required: [id, value, normalizedValue, categoryId, categoryName]
+      required: [platform, warnings, campaigns, existingProducts, existingCategories, existingTags]
+
+    ConfirmImportRef:
+      type: object
+      description: Reference to either an existing record (existingId) or a new one (newName/newValue).
+      properties:
+        existingId: { type: [string, "null"] }
+        newName: { type: [string, "null"] }
+      required: []
+
+    ConfirmImportTag:
+      type: object
+      properties:
+        rawValue: { type: string }
+        category: { $ref: "#/components/schemas/ConfirmImportRef" }
+        tag: { $ref: "#/components/schemas/ConfirmImportRef" }
+      required: [rawValue, category, tag]
+
+    ConfirmImportCampaign:
+      type: object
+      properties:
+        campaignNameRaw: { type: string }
+        product: { $ref: "#/components/schemas/ConfirmImportRef" }
+        metrics: { $ref: "#/components/schemas/NormalizedRecord" }
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/ConfirmImportTag" }
+      required: [campaignNameRaw, product, metrics, tags]
+
+    ConfirmImportBody:
+      type: object
+      properties:
+        clientId: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        isoWeek: { type: integer }
+        year: { type: integer }
+        weekStart: { type: string }
+        weekEnd: { type: string }
+        periodStart: { type: string }
+        periodEnd: { type: string }
+        overwrite: { type: boolean }
+        campaigns:
+          type: array
+          items: { $ref: "#/components/schemas/ConfirmImportCampaign" }
+      required: [clientId, platform, isoWeek, year, weekStart, weekEnd, periodStart, periodEnd, campaigns]
+
+    ConfirmImportResult:
+      type: object
+      properties:
+        productId: { type: string }
+        productName: { type: string }
+        importId: { type: string }
+        weekId: { type: string }
+        rowCount: { type: integer }
+        overwritten: { type: boolean }
+      required: [productId, productName, importId, weekId, rowCount, overwritten]
+
+    ConfirmImportResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/ConfirmImportResult" }
+      required: [results]
+
+    ConfirmImportConflict:
+      type: object
+      properties:
+        conflict: { type: boolean }
+        conflicts:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: string }
+              productName: { type: string }
+              existingImportId: { type: string }
+            required: [productId, productName, existingImportId]
+      required: [conflict, conflicts]

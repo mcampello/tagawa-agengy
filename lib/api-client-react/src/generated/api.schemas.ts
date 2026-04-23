@@ -382,6 +382,144 @@ export interface OverviewCard {
   statusColor: OverviewCardStatusColor;
 }
 
+export interface TagCategory {
+  id: string;
+  clientId: string;
+  name: string;
+  isSystem: boolean;
+}
+
+export interface PreviewImportBody {
+  clientId: string;
+  platform: Platform;
+  /** Raw CSV file contents. */
+  csvText: string;
+}
+
+/**
+ * Match suggestion against an existing record (product or tag).
+ */
+export interface PreviewImportSuggestion {
+  id: string;
+  label: string;
+  /** 0-1 similarity score, 1.0 = exact match. */
+  similarity: number;
+}
+
+export interface PreviewImportTagToken {
+  rawValue: string;
+  normalizedValue: string;
+  /** @nullable */
+  suggestedCategoryId?: string | null;
+  /** @nullable */
+  suggestedCategoryName?: string | null;
+  tagSuggestions: PreviewImportSuggestion[];
+}
+
+export interface PreviewImportCampaign {
+  campaignNameRaw: string;
+  ignoredByDefault: boolean;
+  /** @nullable */
+  status?: string | null;
+  metrics: NormalizedRecord;
+  productSuggestions: PreviewImportSuggestion[];
+  tokens: PreviewImportTagToken[];
+}
+
+export type PreviewImportResponseExistingProductsItem = {
+  id: string;
+  name: string;
+};
+
+export type PreviewImportResponseExistingTagsItem = {
+  id: string;
+  value: string;
+  normalizedValue: string;
+  categoryId: string;
+  categoryName: string;
+};
+
+export interface PreviewImportResponse {
+  platform: Platform;
+  /** @nullable */
+  isoWeek?: number | null;
+  /** @nullable */
+  year?: number | null;
+  /** @nullable */
+  weekStart?: string | null;
+  /** @nullable */
+  weekEnd?: string | null;
+  /** @nullable */
+  periodStart?: string | null;
+  /** @nullable */
+  periodEnd?: string | null;
+  warnings: string[];
+  campaigns: PreviewImportCampaign[];
+  existingProducts: PreviewImportResponseExistingProductsItem[];
+  existingCategories: TagCategory[];
+  existingTags: PreviewImportResponseExistingTagsItem[];
+}
+
+/**
+ * Reference to either an existing record (existingId) or a new one (newName/newValue).
+ */
+export interface ConfirmImportRef {
+  /** @nullable */
+  existingId?: string | null;
+  /** @nullable */
+  newName?: string | null;
+}
+
+export interface ConfirmImportTag {
+  rawValue: string;
+  category: ConfirmImportRef;
+  tag: ConfirmImportRef;
+}
+
+export interface ConfirmImportCampaign {
+  campaignNameRaw: string;
+  product: ConfirmImportRef;
+  metrics: NormalizedRecord;
+  tags: ConfirmImportTag[];
+}
+
+export interface ConfirmImportBody {
+  clientId: string;
+  platform: Platform;
+  isoWeek: number;
+  year: number;
+  weekStart: string;
+  weekEnd: string;
+  periodStart: string;
+  periodEnd: string;
+  overwrite?: boolean;
+  campaigns: ConfirmImportCampaign[];
+}
+
+export interface ConfirmImportResult {
+  productId: string;
+  productName: string;
+  importId: string;
+  weekId: string;
+  rowCount: number;
+  overwritten: boolean;
+}
+
+export interface ConfirmImportResponse {
+  results: ConfirmImportResult[];
+}
+
+export type ConfirmImportConflictConflictsItem = {
+  productId: string;
+  productName: string;
+  existingImportId: string;
+};
+
+export interface ConfirmImportConflict {
+  conflict: boolean;
+  conflicts: ConfirmImportConflictConflictsItem[];
+}
+
 export type ListProductsParams = {
   clientId?: string;
 };
@@ -410,4 +548,8 @@ export type GetPerformanceParams = {
 export type ListAlertsParams = {
   productId: string;
   weekId?: string;
+};
+
+export type ListTagCategoriesParams = {
+  clientId: string;
 };

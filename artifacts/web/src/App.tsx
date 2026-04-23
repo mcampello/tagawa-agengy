@@ -11,7 +11,7 @@ import Overview from "./pages/overview";
 import Clients from "./pages/clients";
 import Products from "./pages/products";
 import ProductDashboard from "./pages/product-dashboard";
-import ProductImport from "./pages/product-import";
+import ClientImport from "./pages/client-import";
 import ProductWeeks from "./pages/product-weeks";
 import ProductCampaigns from "./pages/product-campaigns";
 
@@ -46,8 +46,11 @@ function Router() {
               <Route path="/" component={Overview} />
               <Route path="/clientes" component={Clients} />
               <Route path="/clientes/:clientId/produtos" component={Products} />
+              <Route path="/clientes/:clientId/importar" component={ClientImport} />
               <Route path="/produtos/:productId" component={ProductDashboard} />
-              <Route path="/produtos/:productId/importar" component={ProductImport} />
+              <Route path="/produtos/:productId/importar">
+                {() => <Redirect to="/clientes" />}
+              </Route>
               <Route path="/produtos/:productId/semanas" component={ProductWeeks} />
               <Route path="/produtos/:productId/campanhas" component={ProductCampaigns} />
               <Route component={NotFound} />

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Loader2, Plus, Pencil, Trash2, FolderTree } from "lucide-react";
+import { Loader2, Plus, Pencil, Trash2, FolderTree, Upload } from "lucide-react";
 import { formatDate } from "@/lib/format";
 
 export default function Clients() {
@@ -90,6 +90,11 @@ export default function Clients() {
                       <Button variant="ghost" size="icon" asChild className="text-[var(--fg-3)] hover:text-[var(--tg-ink)]">
                         <Link href={`/clientes/${client.id}/produtos`} title="Produtos">
                           <FolderTree className="w-4 h-4" />
+                        </Link>
+                      </Button>
+                      <Button variant="ghost" size="icon" asChild className="text-[var(--fg-3)] hover:text-[var(--tg-ink)]">
+                        <Link href={`/clientes/${client.id}/importar`} title="Importar relatório de mídia">
+                          <Upload className="w-4 h-4" />
                         </Link>
                       </Button>
                       <Button variant="ghost" size="icon" onClick={() => openEdit(client.id, client.name)} className="text-[var(--fg-3)] hover:text-[var(--tg-ink)]">

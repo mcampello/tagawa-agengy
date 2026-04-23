@@ -114,8 +114,10 @@ export function extractTagsFromName(campaignName: string): DetectedTag[] {
   TOKEN_PATTERN.lastIndex = 0;
   while ((m = TOKEN_PATTERN.exec(campaignName)) != null) {
     const inner = m[1];
-    // a single bracket may contain multiple tokens separated by , ; / or whitespace
-    const parts = inner.split(/[,;\/\s]+/).filter(Boolean);
+    // a single bracket may contain multiple tokens separated by , ; or /
+    // (whitespace is NOT a separator — multi-word tokens like
+    //  "[São Caetano Gran Resort]" must be preserved as a single token).
+    const parts = inner.split(/[,;\/]+/).map((s) => s.trim()).filter(Boolean);
     for (const part of parts) {
       const tag = classifyToken(part);
       if (!tag.normalizedValue) continue;

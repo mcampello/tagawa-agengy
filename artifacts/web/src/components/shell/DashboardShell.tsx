@@ -1,7 +1,7 @@
 import { useAuth } from "@workspace/replit-auth-web";
 import { Link, useLocation, useRoute } from "wouter";
 import {
-  BarChart3, Users, LogOut, Upload, CalendarDays, Megaphone,
+  BarChart3, Users, LogOut, CalendarDays, Megaphone,
   ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -254,14 +254,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {productId && (
             <div className="space-y-1">
               {!collapsed && <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Produto Atual</div>}
-              <Link
-                href={`/produtos/${productId}/importar`}
-                title="Importar"
-                className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === `/produtos/${productId}/importar` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
-              >
-                <Upload className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="font-medium">Importar</span>}
-              </Link>
               <Link
                 href={`/produtos/${productId}/semanas`}
                 title="Semanas"

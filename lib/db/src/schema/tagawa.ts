@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   index,
   jsonb,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./auth";
 
@@ -132,16 +133,38 @@ export const campaignMappingsTable = pgTable(
   ],
 );
 
+export const tagCategoriesTable = pgTable(
+  "tag_categories",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isSystem: boolean("is_system").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_tag_cat_client_name").on(t.clientId, t.name),
+    index("idx_tag_cat_client").on(t.clientId),
+  ],
+);
+
+export const SYSTEM_PRODUCT_CATEGORY_NAME = "Produto/Empreendimento";
+
 export const tagsTable = pgTable(
   "tags",
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
+    categoryId: varchar("category_id").notNull().references(() => tagCategoriesTable.id, { onDelete: "restrict" }),
     value: text("value").notNull(),
     normalizedValue: text("normalized_value").notNull(),
-    category: varchar("category", { length: 32 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("uq_tag_norm_cat").on(t.normalizedValue, t.category)],
+  (t) => [
+    uniqueIndex("uq_tag_client_cat_norm").on(t.clientId, t.categoryId, t.normalizedValue),
+    index("idx_tags_client").on(t.clientId),
+    index("idx_tags_category").on(t.categoryId),
+  ],
 );
 
 export const campaignTagsTable = pgTable(
@@ -185,5 +208,6 @@ export type Import = typeof importsTable.$inferSelect;
 export type Record = typeof recordsTable.$inferSelect;
 export type CampaignMapping = typeof campaignMappingsTable.$inferSelect;
 export type Tag = typeof tagsTable.$inferSelect;
+export type TagCategory = typeof tagCategoriesTable.$inferSelect;
 export type CampaignTag = typeof campaignTagsTable.$inferSelect;
 export type Alert = typeof alertsTable.$inferSelect;
