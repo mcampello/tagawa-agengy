@@ -204,7 +204,7 @@ export default function ProductImport() {
             Procurar Arquivo
           </Button>
           <input ref={fileInputRef} type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
-          {isParsing && <div className="absolute inset-0 bg-[var(--bg-1)]/50 flex items-center justify-center rounded-lg backdrop-blur-sm"><Loader2 className="w-6 h-6 animate-spin text-[var(--tg-red)]" /></div>}
+          {isParsing && <div className="absolute inset-0 bg-[var(--bg-1)]/50 flex items-center justify-center rounded-lg "><Loader2 className="w-6 h-6 animate-spin text-[var(--tg-red)]" /></div>}
         </div>
       )}
 

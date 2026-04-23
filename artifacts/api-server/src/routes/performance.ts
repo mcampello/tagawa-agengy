@@ -133,7 +133,9 @@ router.get("/performance", async (req: Request, res: Response) => {
   // Campaigns + tags
   const campaignAgg = new Map<string, Agg & { campaignId: string; campaignName: string; platform: string; status: string | null; budget: number | null; reach: number | null }>();
   for (const r of recs) {
-    const k = r.campaignId;
+    // Fall back to a synthetic key when the campaign was deleted
+    // (campaignId becomes NULL via ON DELETE SET NULL), grouping by raw name.
+    const k = r.campaignId ?? `__orphan__:${r.platform}:${r.campaignNameRaw}`;
     let entry = campaignAgg.get(k);
     if (!entry) {
       entry = { ...emptyAgg(), campaignId: k, campaignName: r.campaignNameRaw, platform: r.platform, status: r.status, budget: r.budget != null ? num(r.budget) : null, reach: r.reach };
@@ -143,9 +145,10 @@ router.get("/performance", async (req: Request, res: Response) => {
   }
   const prevCampaignAgg = new Map<string, Agg>();
   for (const r of prevRecs) {
-    const e = prevCampaignAgg.get(r.campaignId) ?? emptyAgg();
+    const k = r.campaignId ?? `__orphan__:${r.platform}:${r.campaignNameRaw}`;
+    const e = prevCampaignAgg.get(k) ?? emptyAgg();
     e.spend += num(r.spend); e.impressions += r.impressions; e.clicks += r.clicks; e.conversions += num(r.conversions);
-    prevCampaignAgg.set(r.campaignId, e);
+    prevCampaignAgg.set(k, e);
   }
 
   // Tags lookup

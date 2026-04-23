@@ -90,7 +90,9 @@ export const recordsTable = pgTable(
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
     importId: varchar("import_id").notNull().references(() => importsTable.id, { onDelete: "cascade" }),
-    campaignId: varchar("campaign_id").notNull().references(() => campaignsTable.id, { onDelete: "cascade" }),
+    // Nullable + ON DELETE SET NULL so deleting a campaign preserves the
+    // historical performance records (only the link is detached).
+    campaignId: varchar("campaign_id").references(() => campaignsTable.id, { onDelete: "set null" }),
     productId: varchar("product_id").notNull().references(() => productsTable.id, { onDelete: "cascade" }),
     weekId: varchar("week_id").notNull().references(() => weeksTable.id, { onDelete: "cascade" }),
     platform: varchar("platform", { length: 16 }).notNull(),

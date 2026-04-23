@@ -40,6 +40,7 @@ const RULES: CategoryRule[] = [
   { category: "formato", match: /^(search|pesquisa|sn)$/i, value: "Pesquisa", normalizedValue: "pesquisa" },
   { category: "formato", match: /^(display|gdn)$/i, value: "Display", normalizedValue: "display" },
   { category: "formato", match: /^(pmax|performancemax)$/i, value: "Performance Max", normalizedValue: "pmax" },
+  { category: "formato", match: /^(demandgen|demand[-_ ]?gen|dg)$/i, value: "Demand Gen", normalizedValue: "demandgen" },
   { category: "formato", match: /^(yt|youtube)$/i, value: "YouTube", normalizedValue: "youtube" },
   { category: "formato", match: /^(spark|sparkads)$/i, value: "Spark Ads", normalizedValue: "spark" },
 
@@ -60,9 +61,10 @@ const RULES: CategoryRule[] = [
   { category: "status", match: /^(pausa|pausada|paused|off)$/i, value: "Pausada", normalizedValue: "pausada" },
   { category: "status", match: /^(ativ|ativa|active|on)$/i, value: "Ativa", normalizedValue: "ativa" },
 
-  // versao (creative iteration)
+  // versao (creative iteration) — accepts v1, v.1, v-1, versao1, #2, etc.
   { category: "versao", match: /^v[\.\-]?\d{1,3}$/i, value: "", normalizedValue: "" },
   { category: "versao", match: /^vers[aã]o[\-\.]?\d{1,3}$/i, value: "", normalizedValue: "" },
+  { category: "versao", match: /^#\d{1,3}$/i, value: "", normalizedValue: "" },
 ];
 
 const TOKEN_PATTERN = /[\[\{\|]([^\[\]\{\}\|]+)[\]\}\|]/g;
@@ -91,6 +93,13 @@ function classifyToken(rawToken: string): DetectedTag {
   }
   for (const rule of RULES) {
     if (rule.match.test(lhs)) {
+      // For "versao" tokens like v3, versao-2 or #2, derive a canonical "V<n>" label.
+      if (rule.category === "versao") {
+        const num = lhs.match(/\d{1,3}/)?.[0] ?? "";
+        if (num) {
+          return { category: "versao", value: `V${num}`, normalizedValue: `v${num}` };
+        }
+      }
       const value = rule.value || lhs;
       const normalizedValue = rule.normalizedValue || normalizeKey(lhs);
       return { category: rule.category, value, normalizedValue };

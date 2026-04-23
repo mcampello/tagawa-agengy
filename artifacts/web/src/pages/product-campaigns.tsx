@@ -284,7 +284,7 @@ export default function ProductCampaigns() {
           <AlertDialogHeader>
             <AlertDialogTitle>Remover campanha?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. Os registros já importados desta campanha serão preservados, mas o vínculo será removido.
+              Esta ação não pode ser desfeita. O cadastro da campanha será removido, mas os registros históricos já importados permanecem armazenados (apenas desvinculados) e continuam aparecendo nos relatórios como campanhas órfãs.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
