@@ -93,8 +93,19 @@ export default function DataMissingBand(props: Props) {
   const alerts = computeDataMissingAlerts(props);
   if (alerts.length === 0) return null;
 
+  // Up to 4 alerts side-by-side on wide screens; collapses gracefully on
+  // narrower viewports so a single alert still spans the full width.
+  const cols =
+    alerts.length >= 4
+      ? "sm:grid-cols-2 lg:grid-cols-4"
+      : alerts.length === 3
+        ? "sm:grid-cols-2 lg:grid-cols-3"
+        : alerts.length === 2
+          ? "sm:grid-cols-2"
+          : "";
+
   return (
-    <div className="space-y-2" role="region" aria-label="Avisos de dados">
+    <div className={`grid grid-cols-1 ${cols} gap-2`} role="region" aria-label="Avisos de dados">
       {alerts.map((a, i) => {
         const Icon = a.level === "critical" ? AlertCircle : a.level === "warning" ? AlertTriangle : Info;
         const color =
@@ -106,10 +117,10 @@ export default function DataMissingBand(props: Props) {
         return (
           <div
             key={i}
-            className={`flex items-start gap-3 border rounded-md px-4 py-3 ${color}`}
+            className={`flex items-start gap-3 border rounded-md px-4 py-3 ${color} h-full`}
           >
             <Icon className="w-4 h-4 mt-0.5 shrink-0" />
-            <div className="text-sm">
+            <div className="text-sm min-w-0">
               <div className="font-medium">{a.title}</div>
               <div className="opacity-90">{a.message}</div>
             </div>
