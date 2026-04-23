@@ -141,6 +141,11 @@ export default function ClientImport() {
   const [csvText, setCsvText] = useState<string>("");
   const [csvFileName, setCsvFileName] = useState<string>("");
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [reviewSubStep, setReviewSubStep] = useState<"products" | "tags" | "summary">("products");
+  const [productCursor, setProductCursor] = useState(0);
+  const [tokenCursor, setTokenCursor] = useState(0);
+  // groupKey → targetGroupKey when the user merges duplicates within this import.
+  const [mergedInto, setMergedInto] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewImportResponse | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -172,6 +177,10 @@ export default function ClientImport() {
       setShowIgnored(visibleCount === 0 && res.campaigns.length > 0);
       setCampaignState(res.campaigns.map((c) => deriveInitialCampaign(c)));
       setTokenCatMap(deriveInitialTokenMap(res));
+      setMergedInto({});
+      setProductCursor(0);
+      setTokenCursor(0);
+      setReviewSubStep("products");
       setStep(2);
       if (res.warnings.length > 0) {
         toast({ title: "CSV processado com avisos", description: res.warnings.join(" · ") });
@@ -456,212 +465,28 @@ export default function ClientImport() {
             </div>
           )}
 
-          {/* Produtos detectados — uma linha por produto, agrega as campanhas */}
-          {(() => {
-            type Group = {
-              key: string;
-              detectedName: string;
-              campaignIndices: number[];
-              spend: number;
-              impressions: number;
-              suggestions: { id: string; label: string; similarity: number }[];
-            };
-            const groupOf = (c: PreviewImportCampaign): { key: string; name: string } => {
-              const top = c.productSuggestions[0];
-              if (top && top.similarity >= 0.85) {
-                return { key: `e:${top.id}`, name: top.label };
-              }
-              const longestToken = c.tokens.length > 0
-                ? c.tokens.reduce((a: PreviewImportCampaign["tokens"][number], b: PreviewImportCampaign["tokens"][number]) => (a.rawValue.length >= b.rawValue.length ? a : b)).rawValue
-                : "";
-              const name = top?.label ?? longestToken ?? c.campaignNameRaw;
-              return { key: `n:${name.toLowerCase().trim()}`, name };
-            };
-            const groups = new Map<string, Group>();
-            preview.campaigns.forEach((c: PreviewImportCampaign, i: number) => {
-              const { key, name } = groupOf(c);
-              let g = groups.get(key);
-              if (!g) {
-                g = { key, detectedName: name, campaignIndices: [], spend: 0, impressions: 0, suggestions: [] };
-                groups.set(key, g);
-              }
-              g.campaignIndices.push(i);
-              g.spend += c.metrics.spend ?? 0;
-              g.impressions += c.metrics.impressions ?? 0;
-              for (const s of c.productSuggestions) {
-                if (!g.suggestions.find((x) => x.id === s.id)) g.suggestions.push(s);
-              }
-            });
-            const visibleGroups = Array.from(groups.values()).filter((g) =>
-              g.campaignIndices.some((i) => campaignState[i]?.product.mode !== "ignore"),
-            );
-            if (visibleGroups.length === 0) return null;
-            return (
-              <div className="space-y-2">
-                <p className="eyebrow text-[var(--fg-3)]">Produtos detectados</p>
-                <p className="text-xs text-[var(--fg-4)]">
-                  Aprove a criação de cada produto novo ou vincule a um existente. Todas as campanhas do mesmo produto serão importadas juntas.
-                </p>
-                <div className="rounded-lg border border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)] overflow-hidden">
-                  {visibleGroups.map((g) => {
-                    const firstActive = g.campaignIndices.find((i) => campaignState[i]?.product.mode !== "ignore") ?? g.campaignIndices[0]!;
-                    const groupPick = campaignState[firstActive]?.product ?? { mode: "new" as const, name: g.detectedName };
-                    const activeCount = g.campaignIndices.filter((i) => campaignState[i]?.product.mode !== "ignore").length;
-                    return (
-                      <div key={g.key} className="flex items-start gap-3 px-4 py-3 bg-[var(--bg-2)]">
-                        <div className="flex-1 min-w-0 pt-0.5">
-                          <p className="text-sm text-[var(--fg-1)] font-medium leading-snug">
-                            {g.detectedName.trim() || "(produto não detectado)"}
-                          </p>
-                          <p className="text-xs text-[var(--fg-4)] tabular-nums mt-0.5">
-                            {activeCount} campanha(s) · R$ {fmtNumber(g.spend)} · {fmtNumber(g.impressions)} imp
-                          </p>
-                        </div>
-                        <div className="w-56 shrink-0">
-                          <ProductPicker
-                            state={groupPick}
-                            existingProducts={preview.existingProducts}
-                            suggestions={g.suggestions}
-                            onChange={(p) => {
-                              setCampaignState((prev) => prev.map((cs, i) =>
-                                g.campaignIndices.includes(i) ? { ...cs, product: p } : cs,
-                              ));
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Tags — global unique token list */}
-          {(() => {
-            const uniqueTokens = Object.keys(tokenCatMap);
-            if (uniqueTokens.length === 0) return null;
-            return (
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-[var(--fg-3)]" />
-                  <p className="eyebrow text-[var(--fg-3)]">Tags extraídas</p>
-                </div>
-                <div className="rounded-lg border border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)] overflow-hidden">
-                  {uniqueTokens.map((rawValue) => {
-                    const entry = tokenCatMap[rawValue]!;
-                    const cat = entry.category;
-                    const recognized = entry.existingTagId !== null;
-                    const catValue = cat.mode === "existing" ? `e:${cat.id}` : "__new__";
-                    return (
-                      <div key={rawValue} className="px-4 py-2.5 bg-[var(--bg-2)] space-y-2">
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono text-xs bg-[var(--bg-1)] border border-[var(--stroke-1)] rounded px-1.5 py-0.5 text-[var(--fg-2)] shrink-0">
-                            [{rawValue}]
-                          </span>
-                          <span className="text-[var(--fg-4)] text-xs shrink-0">=</span>
-                          <Select
-                            value={catValue}
-                            onValueChange={(v) => {
-                              if (v === "__new__") {
-                                updateTokenCat(rawValue, { mode: "new", name: cat.mode === "new" ? cat.name : "" });
-                              } else {
-                                updateTokenCat(rawValue, { mode: "existing", id: v.slice(2) });
-                              }
-                            }}
-                          >
-                            <SelectTrigger className="h-8 text-xs bg-[var(--bg-1)] border-[var(--stroke-1)]">
-                              <SelectValue placeholder="Categoria" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="__new__">+ Nova categoria</SelectItem>
-                              {preview.existingCategories.map((ec) => (
-                                <SelectItem key={ec.id} value={`e:${ec.id}`}>
-                                  {ec.name}{ec.isSystem ? " ★" : ""}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {recognized && (
-                            <span className="shrink-0 text-[10px] font-medium text-[var(--tg-accent-matcha,#2F7D5B)] bg-[var(--tg-accent-matcha-wash,#e6f4ee)] border border-[var(--tg-accent-matcha,#2F7D5B)]/30 rounded px-1.5 py-0.5">
-                              Reconhecida
-                            </span>
-                          )}
-                        </div>
-                        {cat.mode === "new" && (
-                          <div className="pl-[calc(theme(spacing.1)*7+theme(spacing.3))]">
-                            <Input
-                              value={cat.name}
-                              onChange={(e) => updateTokenCat(rawValue, { mode: "new", name: e.target.value })}
-                              placeholder="Nome da nova categoria"
-                              className="h-7 text-xs bg-[var(--bg-1)] border-[var(--stroke-1)] max-w-xs"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Ignored / zero-spend */}
-          {(() => {
-            const ignoredIdx: number[] = [];
-            preview.campaigns.forEach((c, i) => {
-              if (c.ignoredByDefault && campaignState[i]?.product.mode === "ignore") ignoredIdx.push(i);
-            });
-            if (ignoredIdx.length === 0) return null;
-            return (
-              <div className="border border-[var(--stroke-1)] rounded-lg overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setShowIgnored((v) => !v)}
-                  className="w-full flex items-center gap-2 px-4 py-3 text-sm hover:bg-[var(--elevate-1)] text-left"
-                >
-                  {showIgnored
-                    ? <ChevronDown className="w-4 h-4 text-[var(--fg-3)]" />
-                    : <ChevronRight className="w-4 h-4 text-[var(--fg-3)]" />}
-                  <span className="font-medium">Ignoradas — gasto zero</span>
-                  <Badge variant="outline" className="ml-1 text-xs">{ignoredIdx.length}</Badge>
-                </button>
-                {showIgnored && (
-                  <div className="border-t border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)]">
-                    {ignoredIdx.map((ci) => {
-                      const c = preview.campaigns[ci]!;
-                      return (
-                        <div key={ci} className="px-4 py-3 flex items-center gap-4">
-                          <p className="flex-1 text-sm truncate text-[var(--fg-2)]">{c.campaignNameRaw}</p>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs shrink-0"
-                            onClick={() => updateCampaign(ci, {
-                              product: c.productSuggestions[0]
-                                ? { mode: "existing", id: c.productSuggestions[0].id }
-                                : { mode: "new", name: c.campaignNameRaw },
-                            })}
-                          >
-                            Reincluir
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* Footer */}
-          <div className="flex items-center justify-between pt-2 border-t border-[var(--stroke-1)]">
-            <Button variant="outline" onClick={() => setStep(1)}>Voltar</Button>
-            <Button onClick={() => submitConfirm(false)} disabled={confirming} className="gap-2 min-w-36">
-              {confirming ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              Confirmar importação
-            </Button>
-          </div>
+          {/* Wizard substep — products / tags / summary */}
+          <ReviewWizard
+            preview={preview}
+            campaignState={campaignState}
+            tokenCatMap={tokenCatMap}
+            mergedInto={mergedInto}
+            setMergedInto={setMergedInto}
+            setCampaignState={setCampaignState}
+            updateCampaign={updateCampaign}
+            updateTokenCat={updateTokenCat}
+            subStep={reviewSubStep}
+            setSubStep={setReviewSubStep}
+            productCursor={productCursor}
+            setProductCursor={setProductCursor}
+            tokenCursor={tokenCursor}
+            setTokenCursor={setTokenCursor}
+            showIgnored={showIgnored}
+            setShowIgnored={setShowIgnored}
+            confirming={confirming}
+            onBack={() => setStep(1)}
+            onConfirm={() => submitConfirm(false)}
+          />
         </section>
       )}
 
@@ -756,6 +581,522 @@ function ProductPicker({
           className="h-7 text-xs bg-[var(--bg-1)] border-[var(--stroke-1)]"
         />
       )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ReviewWizard — guides the analyst through reconciling each detected product,
+// then each tag, and finally a summary before confirming the import.
+// ─────────────────────────────────────────────────────────────────────────────
+
+type ProductGroup = {
+  key: string;
+  detectedName: string;
+  campaignIndices: number[];
+  spend: number;
+  impressions: number;
+  suggestions: { id: string; label: string; similarity: number }[];
+};
+
+function buildProductGroups(preview: PreviewImportResponse): ProductGroup[] {
+  const groupOf = (c: PreviewImportCampaign): { key: string; name: string } => {
+    const top = c.productSuggestions[0];
+    if (top && top.similarity >= 0.85) return { key: `e:${top.id}`, name: top.label };
+    const longestToken = c.tokens.length > 0
+      ? c.tokens.reduce((a, b) => (a.rawValue.length >= b.rawValue.length ? a : b)).rawValue
+      : "";
+    const name = top?.label ?? longestToken ?? c.campaignNameRaw;
+    return { key: `n:${name.toLowerCase().trim()}`, name };
+  };
+  const map = new Map<string, ProductGroup>();
+  preview.campaigns.forEach((c, i) => {
+    const { key, name } = groupOf(c);
+    let g = map.get(key);
+    if (!g) {
+      g = { key, detectedName: name, campaignIndices: [], spend: 0, impressions: 0, suggestions: [] };
+      map.set(key, g);
+    }
+    g.campaignIndices.push(i);
+    g.spend += c.metrics.spend ?? 0;
+    g.impressions += c.metrics.impressions ?? 0;
+    for (const s of c.productSuggestions) {
+      if (!g.suggestions.find((x) => x.id === s.id)) g.suggestions.push(s);
+    }
+  });
+  return Array.from(map.values());
+}
+
+interface ReviewWizardProps {
+  preview: PreviewImportResponse;
+  campaignState: CampaignState[];
+  tokenCatMap: TokenCatMap;
+  mergedInto: Record<string, string>;
+  setMergedInto: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  setCampaignState: React.Dispatch<React.SetStateAction<CampaignState[]>>;
+  updateCampaign: (idx: number, patch: Partial<CampaignState>) => void;
+  updateTokenCat: (rawValue: string, cat: CategoryPick) => void;
+  subStep: "products" | "tags" | "summary";
+  setSubStep: (s: "products" | "tags" | "summary") => void;
+  productCursor: number;
+  setProductCursor: React.Dispatch<React.SetStateAction<number>>;
+  tokenCursor: number;
+  setTokenCursor: React.Dispatch<React.SetStateAction<number>>;
+  showIgnored: boolean;
+  setShowIgnored: React.Dispatch<React.SetStateAction<boolean>>;
+  confirming: boolean;
+  onBack: () => void;
+  onConfirm: () => void;
+}
+
+function ReviewWizard(props: ReviewWizardProps) {
+  const {
+    preview, campaignState, tokenCatMap, mergedInto, setMergedInto,
+    setCampaignState, updateCampaign, updateTokenCat,
+    subStep, setSubStep, productCursor, setProductCursor,
+    tokenCursor, setTokenCursor, showIgnored, setShowIgnored,
+    confirming, onBack, onConfirm,
+  } = props;
+
+  const allGroups = useMemo(() => buildProductGroups(preview), [preview]);
+  const groupByKey = useMemo(() => {
+    const m = new Map<string, ProductGroup>();
+    for (const g of allGroups) m.set(g.key, g);
+    return m;
+  }, [allGroups]);
+
+  // visible = groups that haven't been merged into another
+  const visibleGroups = useMemo(
+    () => allGroups.filter((g) => !mergedInto[g.key]),
+    [allGroups, mergedInto],
+  );
+
+  const tokens = useMemo(() => Object.keys(tokenCatMap), [tokenCatMap]);
+
+  // Clamp cursors
+  const safeProductIdx = Math.max(0, Math.min(productCursor, visibleGroups.length - 1));
+  const safeTokenIdx = Math.max(0, Math.min(tokenCursor, tokens.length - 1));
+
+  // Helper: write a product pick to all campaigns in a group (and into any
+  // groups that have been merged into it, so merge stays consistent).
+  function writeProductForGroup(group: ProductGroup, pick: ProductPick) {
+    const targetKey = group.key;
+    const allIndices = new Set<number>(group.campaignIndices);
+    for (const [src, tgt] of Object.entries(mergedInto)) {
+      if (tgt === targetKey) {
+        const srcG = groupByKey.get(src);
+        if (srcG) for (const i of srcG.campaignIndices) allIndices.add(i);
+      }
+    }
+    setCampaignState((prev) =>
+      prev.map((cs, i) => (allIndices.has(i) ? { ...cs, product: pick } : cs)),
+    );
+  }
+
+  function mergeCurrentInto(targetKey: string) {
+    const cur = visibleGroups[safeProductIdx];
+    if (!cur || targetKey === cur.key) return;
+    const target = groupByKey.get(targetKey);
+    if (!target) return;
+    // Adopt target's pick for all of cur's campaigns
+    const targetFirst = target.campaignIndices.find((i) => campaignState[i]?.product.mode !== "ignore") ?? target.campaignIndices[0]!;
+    const targetPick = campaignState[targetFirst]?.product ?? { mode: "new" as const, name: target.detectedName };
+    setCampaignState((prev) =>
+      prev.map((cs, i) => (cur.campaignIndices.includes(i) ? { ...cs, product: targetPick } : cs)),
+    );
+    setMergedInto((m) => ({ ...m, [cur.key]: targetKey }));
+    // Stay on same index — visibleGroups shrinks by one
+    setProductCursor((c) => Math.max(0, Math.min(c, visibleGroups.length - 2)));
+  }
+
+  function unmergeKey(srcKey: string) {
+    setMergedInto((m) => {
+      const n = { ...m };
+      delete n[srcKey];
+      return n;
+    });
+  }
+
+  function ignoreCurrent() {
+    const cur = visibleGroups[safeProductIdx];
+    if (!cur) return;
+    writeProductForGroup(cur, { mode: "ignore" });
+  }
+
+  // ── PRODUCTS substep ──
+  function renderProducts() {
+    if (visibleGroups.length === 0) {
+      return (
+        <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-6 text-sm text-[var(--fg-3)]">
+          Nenhum produto a revisar.
+        </div>
+      );
+    }
+    const cur = visibleGroups[safeProductIdx]!;
+    const firstActive = cur.campaignIndices.find((i) => campaignState[i]?.product.mode !== "ignore") ?? cur.campaignIndices[0]!;
+    const groupPick = campaignState[firstActive]?.product ?? { mode: "new" as const, name: cur.detectedName };
+    const sampleNames = cur.campaignIndices.slice(0, 5).map((i) => preview.campaigns[i]!.campaignNameRaw);
+    const remaining = cur.campaignIndices.length - sampleNames.length;
+    const mergedSources = Object.entries(mergedInto)
+      .filter(([, tgt]) => tgt === cur.key)
+      .map(([src]) => groupByKey.get(src))
+      .filter((g): g is ProductGroup => !!g);
+    const mergeOptions = visibleGroups.filter((g) => g.key !== cur.key);
+    const isLast = safeProductIdx >= visibleGroups.length - 1;
+
+    return (
+      <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-5 space-y-5">
+        <div className="flex items-center justify-between">
+          <p className="eyebrow text-[var(--fg-3)]">
+            Produto {safeProductIdx + 1} de {visibleGroups.length}
+          </p>
+          <Badge variant="outline" className="text-xs tabular-nums">
+            {cur.campaignIndices.length} campanha(s) · R$ {fmtNumber(cur.spend)} · {fmtNumber(cur.impressions)} imp
+          </Badge>
+        </div>
+
+        <div>
+          <h2 className="font-serif text-2xl text-[var(--fg-1)] leading-tight">
+            {cur.detectedName.trim() || "(produto não detectado)"}
+          </h2>
+          <div className="mt-2 space-y-0.5">
+            {sampleNames.map((n, i) => (
+              <p key={i} className="text-xs text-[var(--fg-4)] truncate">· {n}</p>
+            ))}
+            {remaining > 0 && (
+              <p className="text-xs text-[var(--fg-4)]">… e mais {remaining} campanha(s)</p>
+            )}
+          </div>
+        </div>
+
+        {mergedSources.length > 0 && (
+          <div className="rounded border border-[var(--tg-accent-matcha,#2F7D5B)]/30 bg-[var(--tg-accent-matcha-wash,#e6f4ee)] p-3 space-y-1.5">
+            <p className="text-xs font-medium text-[var(--fg-2)]">Mesclados neste produto:</p>
+            {mergedSources.map((s) => (
+              <div key={s.key} className="flex items-center justify-between gap-2">
+                <span className="text-xs text-[var(--fg-2)]">· {s.detectedName}</span>
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => unmergeKey(s.key)}>
+                  Desfazer
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <label className="eyebrow text-[var(--fg-3)]">Vincular a um produto</label>
+          <ProductPicker
+            state={groupPick.mode === "ignore" ? { mode: "new", name: cur.detectedName } : groupPick}
+            existingProducts={preview.existingProducts}
+            suggestions={cur.suggestions}
+            onChange={(p) => writeProductForGroup(cur, p)}
+          />
+        </div>
+
+        {mergeOptions.length > 0 && (
+          <div className="space-y-2">
+            <label className="eyebrow text-[var(--fg-3)]">… ou mesclar com outro produto desta importação</label>
+            <Select value="" onValueChange={(v) => mergeCurrentInto(v)}>
+              <SelectTrigger className="h-9 text-sm bg-[var(--bg-1)] border-[var(--stroke-1)] max-w-md">
+                <SelectValue placeholder="Selecione o produto onde mesclar…" />
+              </SelectTrigger>
+              <SelectContent>
+                {mergeOptions.map((g) => (
+                  <SelectItem key={g.key} value={g.key}>
+                    {g.detectedName.trim() || "(sem nome)"}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-[var(--fg-4)]">
+              Útil quando o mesmo produto aparece com variações de nome no CSV.
+            </p>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setProductCursor((c) => Math.max(0, c - 1))} disabled={safeProductIdx === 0}>
+              Anterior
+            </Button>
+            <Button variant="ghost" size="sm" onClick={ignoreCurrent} className="text-[var(--fg-3)]">
+              Ignorar campanhas
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isLast ? (
+              <Button onClick={() => setProductCursor((c) => c + 1)}>Próximo produto</Button>
+            ) : (
+              <Button onClick={() => setSubStep(tokens.length > 0 ? "tags" : "summary")}>
+                {tokens.length > 0 ? "Próximo: Tags" : "Próximo: Revisão"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── TAGS substep ──
+  function renderTags() {
+    if (tokens.length === 0) {
+      return (
+        <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-6 text-sm text-[var(--fg-3)]">
+          Nenhuma tag para revisar.
+        </div>
+      );
+    }
+    const rawValue = tokens[safeTokenIdx]!;
+    const entry = tokenCatMap[rawValue]!;
+    const cat = entry.category;
+    const recognized = entry.existingTagId !== null;
+    const catValue = cat.mode === "existing" ? `e:${cat.id}` : "__new__";
+    // Find sample campaigns containing this token
+    const sampleCampaigns = preview.campaigns
+      .filter((c) => c.tokens.some((t) => t.rawValue === rawValue))
+      .slice(0, 5)
+      .map((c) => c.campaignNameRaw);
+    const isLast = safeTokenIdx >= tokens.length - 1;
+
+    return (
+      <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-5 space-y-5">
+        <div className="flex items-center justify-between">
+          <p className="eyebrow text-[var(--fg-3)]">
+            Tag {safeTokenIdx + 1} de {tokens.length}
+          </p>
+          {recognized && (
+            <span className="text-[10px] font-medium text-[var(--tg-accent-matcha,#2F7D5B)] bg-[var(--tg-accent-matcha-wash,#e6f4ee)] border border-[var(--tg-accent-matcha,#2F7D5B)]/30 rounded px-1.5 py-0.5">
+              Reconhecida
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Tag className="w-4 h-4 text-[var(--fg-3)]" />
+          <span className="font-mono text-sm bg-[var(--bg-1)] border border-[var(--stroke-1)] rounded px-2 py-1 text-[var(--fg-1)]">
+            [{rawValue}]
+          </span>
+        </div>
+
+        {sampleCampaigns.length > 0 && (
+          <div className="space-y-0.5">
+            <p className="text-[11px] uppercase tracking-wider text-[var(--fg-4)]">Aparece em</p>
+            {sampleCampaigns.map((n, i) => (
+              <p key={i} className="text-xs text-[var(--fg-3)] truncate">· {n}</p>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <label className="eyebrow text-[var(--fg-3)]">Categoria</label>
+          <Select
+            value={catValue}
+            onValueChange={(v) => {
+              if (v === "__new__") {
+                updateTokenCat(rawValue, { mode: "new", name: cat.mode === "new" ? cat.name : "" });
+              } else {
+                updateTokenCat(rawValue, { mode: "existing", id: v.slice(2) });
+              }
+            }}
+          >
+            <SelectTrigger className="h-9 text-sm bg-[var(--bg-1)] border-[var(--stroke-1)] max-w-md">
+              <SelectValue placeholder="Categoria" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__new__">+ Nova categoria</SelectItem>
+              {preview.existingCategories.map((ec) => (
+                <SelectItem key={ec.id} value={`e:${ec.id}`}>
+                  {ec.name}{ec.isSystem ? " ★" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {cat.mode === "new" && (
+            <Input
+              value={cat.name}
+              onChange={(e) => updateTokenCat(rawValue, { mode: "new", name: e.target.value })}
+              placeholder="Nome da nova categoria"
+              className="h-8 text-sm bg-[var(--bg-1)] border-[var(--stroke-1)] max-w-md"
+            />
+          )}
+        </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => {
+              if (safeTokenIdx === 0) setSubStep("products");
+              else setTokenCursor((c) => Math.max(0, c - 1));
+            }}>
+              Anterior
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isLast ? (
+              <Button onClick={() => setTokenCursor((c) => c + 1)}>Próxima tag</Button>
+            ) : (
+              <Button onClick={() => setSubStep("summary")}>Próximo: Revisão</Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── SUMMARY substep ──
+  function renderSummary() {
+    const ignoredIdx: number[] = [];
+    preview.campaigns.forEach((c, i) => {
+      if (c.ignoredByDefault && campaignState[i]?.product.mode === "ignore") ignoredIdx.push(i);
+    });
+
+    return (
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <p className="eyebrow text-[var(--fg-3)]">Produtos a importar</p>
+          <div className="rounded-lg border border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)] overflow-hidden">
+            {visibleGroups.map((g) => {
+              const firstActive = g.campaignIndices.find((i) => campaignState[i]?.product.mode !== "ignore") ?? g.campaignIndices[0]!;
+              const pick = campaignState[firstActive]?.product;
+              const mergedSources = Object.entries(mergedInto).filter(([, t]) => t === g.key).map(([s]) => groupByKey.get(s)).filter((x): x is ProductGroup => !!x);
+              const totalCampaigns = g.campaignIndices.length + mergedSources.reduce((a, b) => a + b.campaignIndices.length, 0);
+              let label = "—";
+              if (pick?.mode === "ignore") label = "(ignorado)";
+              else if (pick?.mode === "existing") {
+                const ep = preview.existingProducts.find((p) => p.id === pick.id);
+                label = ep ? `Existente: ${ep.name}` : "Existente";
+              } else if (pick?.mode === "new") label = `Novo: ${pick.name || g.detectedName}`;
+              return (
+                <div key={g.key} className="flex items-start gap-3 px-4 py-3 bg-[var(--bg-2)]">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-[var(--fg-1)] font-medium">{g.detectedName.trim() || "(sem nome)"}</p>
+                    <p className="text-xs text-[var(--fg-4)] tabular-nums mt-0.5">
+                      {totalCampaigns} campanha(s)
+                      {mergedSources.length > 0 && (
+                        <> · mesclado com {mergedSources.map((s) => s.detectedName).join(", ")}</>
+                      )}
+                    </p>
+                  </div>
+                  <span className="text-xs text-[var(--fg-2)] shrink-0 max-w-[12rem] truncate">{label}</span>
+                </div>
+              );
+            })}
+          </div>
+          <Button variant="ghost" size="sm" className="text-[var(--fg-3)]" onClick={() => { setProductCursor(0); setSubStep("products"); }}>
+            ← Editar produtos
+          </Button>
+        </div>
+
+        {tokens.length > 0 && (
+          <div className="space-y-2">
+            <p className="eyebrow text-[var(--fg-3)]">Tags a importar</p>
+            <div className="rounded-lg border border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)] overflow-hidden">
+              {tokens.map((rawValue) => {
+                const entry = tokenCatMap[rawValue]!;
+                const cat = entry.category;
+                let label = "—";
+                if (cat.mode === "existing") {
+                  const ec = preview.existingCategories.find((c) => c.id === cat.id);
+                  label = ec ? `Existente: ${ec.name}` : "Existente";
+                } else if (cat.mode === "new") {
+                  label = `Novo: ${cat.name || "(sem nome)"}`;
+                }
+                return (
+                  <div key={rawValue} className="flex items-center gap-3 px-4 py-2.5 bg-[var(--bg-2)]">
+                    <span className="font-mono text-xs bg-[var(--bg-1)] border border-[var(--stroke-1)] rounded px-1.5 py-0.5 text-[var(--fg-2)]">
+                      [{rawValue}]
+                    </span>
+                    <span className="flex-1" />
+                    <span className="text-xs text-[var(--fg-2)] truncate max-w-[14rem]">{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <Button variant="ghost" size="sm" className="text-[var(--fg-3)]" onClick={() => { setTokenCursor(0); setSubStep("tags"); }}>
+              ← Editar tags
+            </Button>
+          </div>
+        )}
+
+        {ignoredIdx.length > 0 && (
+          <div className="border border-[var(--stroke-1)] rounded-lg overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowIgnored((v) => !v)}
+              className="w-full flex items-center gap-2 px-4 py-3 text-sm hover:bg-[var(--elevate-1)] text-left"
+            >
+              {showIgnored ? <ChevronDown className="w-4 h-4 text-[var(--fg-3)]" /> : <ChevronRight className="w-4 h-4 text-[var(--fg-3)]" />}
+              <span className="font-medium">Ignoradas — gasto zero</span>
+              <Badge variant="outline" className="ml-1 text-xs">{ignoredIdx.length}</Badge>
+            </button>
+            {showIgnored && (
+              <div className="border-t border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)]">
+                {ignoredIdx.map((ci) => {
+                  const c = preview.campaigns[ci]!;
+                  return (
+                    <div key={ci} className="px-4 py-3 flex items-center gap-4">
+                      <p className="flex-1 text-sm truncate text-[var(--fg-2)]">{c.campaignNameRaw}</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs shrink-0"
+                        onClick={() => updateCampaign(ci, {
+                          product: c.productSuggestions[0]
+                            ? { mode: "existing", id: c.productSuggestions[0].id }
+                            : { mode: "new", name: c.campaignNameRaw },
+                        })}
+                      >
+                        Reincluir
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between pt-2 border-t border-[var(--stroke-1)]">
+          <Button variant="outline" onClick={onBack}>Voltar ao upload</Button>
+          <Button onClick={onConfirm} disabled={confirming} className="gap-2 min-w-36">
+            {confirming ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            Confirmar importação
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Substep nav (breadcrumbs) ──
+  return (
+    <div className="space-y-4">
+      <nav className="flex items-center gap-1.5 text-xs">
+        {([
+          { id: "products", label: "Produtos", count: visibleGroups.length },
+          { id: "tags", label: "Tags", count: tokens.length },
+          { id: "summary", label: "Revisão", count: null },
+        ] as const).map((s, i) => {
+          const active = subStep === s.id;
+          return (
+            <span key={s.id} className="flex items-center gap-1.5">
+              {i > 0 && <ChevronRight className="w-3 h-3 text-[var(--fg-4)]" />}
+              <button
+                type="button"
+                onClick={() => setSubStep(s.id)}
+                className={
+                  active
+                    ? "text-[var(--tg-red)] font-semibold"
+                    : "text-[var(--fg-3)] hover:text-[var(--fg-1)]"
+                }
+              >
+                {s.label}{s.count !== null ? ` (${s.count})` : ""}
+              </button>
+            </span>
+          );
+        })}
+      </nav>
+      {subStep === "products" && renderProducts()}
+      {subStep === "tags" && renderTags()}
+      {subStep === "summary" && renderSummary()}
     </div>
   );
 }
