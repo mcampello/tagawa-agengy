@@ -456,34 +456,82 @@ export default function ClientImport() {
             </div>
           )}
 
-          {/* Campaigns — product assignment */}
+          {/* Produtos detectados — uma linha por produto, agrega as campanhas */}
           {(() => {
-            const activeCampaigns = preview.campaigns
-              .map((c, i) => ({ c, cs: campaignState[i]!, i }))
-              .filter(({ c, cs }) => !c.ignoredByDefault || cs?.product.mode !== "ignore");
-            if (activeCampaigns.length === 0) return null;
+            type Group = {
+              key: string;
+              detectedName: string;
+              campaignIndices: number[];
+              spend: number;
+              impressions: number;
+              suggestions: { id: string; label: string; similarity: number }[];
+            };
+            const groupOf = (c: PreviewImportCampaign): { key: string; name: string } => {
+              const top = c.productSuggestions[0];
+              if (top && top.similarity >= 0.85) {
+                return { key: `e:${top.id}`, name: top.label };
+              }
+              const longestToken = c.tokens.length > 0
+                ? c.tokens.reduce((a: PreviewImportCampaign["tokens"][number], b: PreviewImportCampaign["tokens"][number]) => (a.rawValue.length >= b.rawValue.length ? a : b)).rawValue
+                : "";
+              const name = top?.label ?? longestToken ?? c.campaignNameRaw;
+              return { key: `n:${name.toLowerCase().trim()}`, name };
+            };
+            const groups = new Map<string, Group>();
+            preview.campaigns.forEach((c: PreviewImportCampaign, i: number) => {
+              const { key, name } = groupOf(c);
+              let g = groups.get(key);
+              if (!g) {
+                g = { key, detectedName: name, campaignIndices: [], spend: 0, impressions: 0, suggestions: [] };
+                groups.set(key, g);
+              }
+              g.campaignIndices.push(i);
+              g.spend += c.metrics.spend ?? 0;
+              g.impressions += c.metrics.impressions ?? 0;
+              for (const s of c.productSuggestions) {
+                if (!g.suggestions.find((x) => x.id === s.id)) g.suggestions.push(s);
+              }
+            });
+            const visibleGroups = Array.from(groups.values()).filter((g) =>
+              g.campaignIndices.some((i) => campaignState[i]?.product.mode !== "ignore"),
+            );
+            if (visibleGroups.length === 0) return null;
             return (
               <div className="space-y-2">
-                <p className="eyebrow text-[var(--fg-3)]">Campanhas</p>
+                <p className="eyebrow text-[var(--fg-3)]">Produtos detectados</p>
+                <p className="text-xs text-[var(--fg-4)]">
+                  Aprove a criação de cada produto novo ou vincule a um existente. Todas as campanhas do mesmo produto serão importadas juntas.
+                </p>
                 <div className="rounded-lg border border-[var(--stroke-1)] divide-y divide-[var(--stroke-1)] overflow-hidden">
-                  {activeCampaigns.map(({ c, cs, i }) => (
-                    <div key={i} className="flex items-start gap-3 px-4 py-3 bg-[var(--bg-2)]">
-                      <div className="flex-1 min-w-0 pt-0.5">
-                        <p className="text-sm text-[var(--fg-1)] leading-snug truncate">{c.campaignNameRaw}</p>
-                        <p className="text-xs text-[var(--fg-4)] tabular-nums mt-0.5">
-                          R$ {fmtNumber(c.metrics.spend)} · {fmtNumber(c.metrics.impressions)} imp
-                        </p>
+                  {visibleGroups.map((g) => {
+                    const firstActive = g.campaignIndices.find((i) => campaignState[i]?.product.mode !== "ignore") ?? g.campaignIndices[0]!;
+                    const groupPick = campaignState[firstActive]?.product ?? { mode: "new" as const, name: g.detectedName };
+                    const activeCount = g.campaignIndices.filter((i) => campaignState[i]?.product.mode !== "ignore").length;
+                    return (
+                      <div key={g.key} className="flex items-start gap-3 px-4 py-3 bg-[var(--bg-2)]">
+                        <div className="flex-1 min-w-0 pt-0.5">
+                          <p className="text-sm text-[var(--fg-1)] font-medium leading-snug">
+                            {g.detectedName.trim() || "(produto não detectado)"}
+                          </p>
+                          <p className="text-xs text-[var(--fg-4)] tabular-nums mt-0.5">
+                            {activeCount} campanha(s) · R$ {fmtNumber(g.spend)} · {fmtNumber(g.impressions)} imp
+                          </p>
+                        </div>
+                        <div className="w-56 shrink-0">
+                          <ProductPicker
+                            state={groupPick}
+                            existingProducts={preview.existingProducts}
+                            suggestions={g.suggestions}
+                            onChange={(p) => {
+                              setCampaignState((prev) => prev.map((cs, i) =>
+                                g.campaignIndices.includes(i) ? { ...cs, product: p } : cs,
+                              ));
+                            }}
+                          />
+                        </div>
                       </div>
-                      <div className="w-56 shrink-0">
-                        <ProductPicker
-                          state={cs.product}
-                          existingProducts={preview.existingProducts}
-                          suggestions={c.productSuggestions}
-                          onChange={(p) => updateCampaign(i, { product: p })}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );
