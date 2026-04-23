@@ -1,7 +1,9 @@
 import { useGetProduct, useListWeeks, useGetPerformance, useListAlerts, usePersistAlerts, getGetProductQueryKey, getListWeeksQueryKey, getGetPerformanceQueryKey } from "@workspace/api-client-react";
 import { Link, useRoute } from "wouter";
 import { useState, useEffect, useRef } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useRightPanel } from "@/components/shell/RightPanelContext";
 import { formatWeek } from "@/lib/format";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator, BreadcrumbPage } from "@/components/ui/breadcrumb";
@@ -41,6 +43,12 @@ export default function ProductDashboard() {
 
   const persistAlerts = usePersistAlerts();
   const alertsComputedRef = useRef<Record<string, boolean>>({});
+
+  const { open: openRightPanel, close: closeRightPanel, isOpen: rightPanelOpen } = useRightPanel();
+
+  // Close the right panel whenever we leave this page so the AI panel doesn't
+  // linger over unrelated screens.
+  useEffect(() => () => closeRightPanel(), [closeRightPanel]);
 
   useEffect(() => {
     if (performance && selectedWeekId && !alertsComputedRef.current[selectedWeekId]) {
@@ -82,7 +90,31 @@ export default function ProductDashboard() {
           </div>
         </div>
 
-        {sortedWeeks.length > 0 && (
+        <div className="flex items-end gap-2">
+          {selectedWeekId && (
+            <Button
+              variant={rightPanelOpen ? "default" : "outline"}
+              size="default"
+              className="h-10 gap-2"
+              onClick={() => {
+                if (rightPanelOpen) closeRightPanel();
+                else openRightPanel({
+                  title: "Análise IA",
+                  content: (
+                    <InsightsPanel
+                      productId={productId}
+                      weekId={selectedWeekId}
+                      contextData={performance ? { kpis: performance.kpis, platforms: performance.platforms } : {}}
+                    />
+                  ),
+                });
+              }}
+            >
+              <Sparkles className="w-4 h-4" />
+              Análise IA
+            </Button>
+          )}
+          {sortedWeeks.length > 0 && (
           <div className="w-[280px]">
             <Select value={selectedWeekId} onValueChange={setSelectedWeekId}>
               <SelectTrigger className="bg-[var(--bg-2)] border-[var(--stroke-1)] h-10">
@@ -98,7 +130,8 @@ export default function ProductDashboard() {
               </SelectContent>
             </Select>
           </div>
-        )}
+          )}
+        </div>
       </div>
 
       {selectedWeekId && (
@@ -136,11 +169,6 @@ export default function ProductDashboard() {
             </div>
             <div className="space-y-5">
               <AlertsPanel productId={productId} weekId={selectedWeekId} />
-              <InsightsPanel 
-                productId={productId} 
-                weekId={selectedWeekId} 
-                contextData={{ kpis: performance.kpis, platforms: performance.platforms }} 
-              />
             </div>
           </div>
         </div>

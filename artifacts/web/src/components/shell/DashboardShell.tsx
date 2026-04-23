@@ -2,8 +2,9 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   BarChart3, Users, LogOut, CalendarDays, Megaphone,
-  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen,
+  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen, X,
 } from "lucide-react";
+import { RightPanelProvider, useRightPanel } from "./RightPanelContext";
 import { Button } from "@/components/ui/button";
 import {
   useListClients, useListProducts, listWeeks,
@@ -128,12 +129,22 @@ function ProductNode({ product, weeks, active }: { product: Product; weeks: Week
 }
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
+  return (
+    <RightPanelProvider>
+      <DashboardShellInner>{children}</DashboardShellInner>
+    </RightPanelProvider>
+  );
+}
+
+function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { logout, user } = useAuth();
   const [location] = useLocation();
   const [matchProduct, productParams] = useRoute("/produtos/:productId/*?");
   const productId = matchProduct && productParams ? productParams.productId : null;
 
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
+  const { entry: rightEntry, close: closeRight, isOpen: rightOpen } = useRightPanel();
+
+  const [userCollapsed, setUserCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
     if (stored === "1") return true;
@@ -141,10 +152,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return window.matchMedia?.("(max-width: 1024px)").matches ?? false;
   });
 
+  // Force-collapse the left sidebar whenever the right panel is open so the
+  // analyst gets the most reading width for AI insights without losing the
+  // navigation rail entirely.
+  const collapsed = rightOpen ? true : userCollapsed;
+  const setCollapsed: typeof setUserCollapsed = (v) => setUserCollapsed(v);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
-  }, [collapsed]);
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, userCollapsed ? "1" : "0");
+  }, [userCollapsed]);
 
   const { data: clients } = useListClients({ query: { queryKey: getListClientsQueryKey() } });
   const { data: products } = useListProducts(undefined, { query: { queryKey: getListProductsQueryKey() } });
@@ -298,6 +315,30 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <div className="max-w-[1280px] mx-auto">{children}</div>
         </div>
       </main>
+
+      {/* Right-side panel — AI insights & other contextual content. */}
+      <aside
+        className={`${rightOpen ? "w-[420px]" : "w-0"} border-l border-[var(--stroke-1)] bg-[var(--bg-2)] shrink-0 transition-[width] duration-200 ease-out overflow-hidden flex flex-col`}
+        aria-hidden={!rightOpen}
+      >
+        {rightEntry && (
+          <>
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[var(--stroke-1)]">
+              <h2 className="font-serif text-lg text-[var(--fg-1)] truncate">{rightEntry.title}</h2>
+              <button
+                type="button"
+                onClick={closeRight}
+                aria-label="Fechar painel"
+                title="Fechar"
+                className="p-1.5 rounded-md text-[var(--fg-3)] hover:bg-[var(--elevate-1)] hover:text-[var(--fg-1)] transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">{rightEntry.content}</div>
+          </>
+        )}
+      </aside>
     </div>
   );
 }
