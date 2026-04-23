@@ -50,16 +50,16 @@
   --font-mono:    'JetBrains Mono', 'SF Mono', Menlo, monospace;
 
   /* ---------- Type scale (fluid-ish, px anchored) ---------- */
-  --fs-display:   88px;
-  --fs-h1:        64px;
-  --fs-h2:        44px;
-  --fs-h3:        30px;
-  --fs-h4:        22px;
-  --fs-lead:      20px;
-  --fs-body:      16px;
-  --fs-small:     14px;
-  --fs-caption:   12px;
-  --fs-eyebrow:   11px;
+  --fs-display:   72px;
+  --fs-h1:        52px;
+  --fs-h2:        36px;
+  --fs-h3:        25px;
+  --fs-h4:        18px;
+  --fs-lead:      17px;
+  --fs-body:      13px;
+  --fs-small:     11px;
+  --fs-caption:   10px;
+  --fs-eyebrow:   9px;
 
   --lh-tight:     1.04;
   --lh-snug:      1.2;
