@@ -1,0 +1,196 @@
+import Papa from "papaparse";
+import type { ParseResult, ParsedRecord, Platform } from "./types";
+import { detectPlatform, FIELD_ALIASES } from "./platform";
+import { parseDate, getIsoWeek, isoWeekRange } from "./isoweek";
+
+function normalize(s: string): string {
+  return s.toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+function parseNumberBR(value: unknown): number | null {
+  if (value == null) return null;
+  let s = String(value).trim();
+  if (!s || s === "-" || s === "—") return null;
+  // Remove currency symbols, percentage, spaces
+  s = s.replace(/[R$\s%]/g, "");
+  // BR format uses "." as thousand separator and "," as decimal
+  // If there's a comma, treat it as decimal; otherwise assume "." is decimal
+  if (s.includes(",")) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  }
+  const n = Number(s);
+  return isNaN(n) ? null : n;
+}
+
+function findColumnValue(row: Record<string, string>, aliases: string[], headerMap: Map<string, string>): string | undefined {
+  for (const alias of aliases) {
+    const real = headerMap.get(alias);
+    if (real != null && row[real] != null && row[real] !== "") return row[real];
+  }
+  return undefined;
+}
+
+function buildHeaderMap(headers: string[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const h of headers) {
+    m.set(normalize(h), h);
+  }
+  return m;
+}
+
+function isAggregateRow(name: string): boolean {
+  const n = normalize(name);
+  return n === "total" || n === "totals" || n.startsWith("total ") || n.startsWith("totais") || n.startsWith("subtotal");
+}
+
+export interface ParseOptions {
+  platformHint?: Platform;
+}
+
+export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResult {
+  const warnings: string[] = [];
+  let text = rawText;
+
+  // Strip Google preamble lines (often "Relatório...", "Datas...", "Filtros...")
+  // until we hit a line with multiple commas (probable headers)
+  const lines = text.split(/\r?\n/);
+  let headerLineIdx = 0;
+  for (let i = 0; i < Math.min(lines.length, 10); i++) {
+    const ln = lines[i];
+    const commas = (ln.match(/,/g) || []).length;
+    const tabs = (ln.match(/\t/g) || []).length;
+    if (commas >= 3 || tabs >= 3) { headerLineIdx = i; break; }
+  }
+  const preambleLines = lines.slice(0, headerLineIdx);
+  if (headerLineIdx > 0) text = lines.slice(headerLineIdx).join("\n");
+
+  // Try comma first; fallback to tab
+  let delim = ",";
+  if (!text.split(/\r?\n/)[0].includes(",") && text.split(/\r?\n/)[0].includes("\t")) delim = "\t";
+
+  const parsed = Papa.parse<Record<string, string>>(text, {
+    header: true,
+    skipEmptyLines: "greedy",
+    delimiter: delim,
+    transformHeader: (h: string) => h.trim(),
+  });
+
+  const headers = parsed.meta.fields ?? [];
+  const platform = options.platformHint ?? detectPlatform(headers, preambleLines);
+  if (!platform) {
+    return {
+      platform: "meta",
+      periodStart: null, periodEnd: null,
+      isoWeek: null, year: null, weekStart: null, weekEnd: null,
+      records: [], uniqueCampaigns: [],
+      warnings: ["Não foi possível detectar a plataforma do CSV."],
+    };
+  }
+
+  const aliases = FIELD_ALIASES[platform];
+  const headerMap = buildHeaderMap(headers);
+
+  const records: ParsedRecord[] = [];
+  const uniqueCampaigns = new Set<string>();
+
+  // Track period via per-row dates if present
+  let minDate: Date | null = null;
+  let maxDate: Date | null = null;
+  const dateAliases = ["dia", "date", "data", "day"];
+
+  for (const row of parsed.data) {
+    if (!row) continue;
+    const campaignNameRaw = (findColumnValue(row, aliases.campaignName, headerMap) ?? "").trim();
+    if (!campaignNameRaw) continue;
+    if (isAggregateRow(campaignNameRaw)) continue;
+
+    const dateVal = findColumnValue(row, dateAliases, headerMap);
+    if (dateVal) {
+      const d = parseDate(dateVal);
+      if (d) {
+        if (!minDate || d < minDate) minDate = d;
+        if (!maxDate || d > maxDate) maxDate = d;
+      }
+    }
+
+    uniqueCampaigns.add(campaignNameRaw);
+
+    const rec: ParsedRecord = {
+      campaignNameRaw,
+      status: (findColumnValue(row, aliases.status, headerMap) ?? null)?.trim() || null,
+      spend: parseNumberBR(findColumnValue(row, aliases.spend, headerMap)) ?? 0,
+      impressions: parseNumberBR(findColumnValue(row, aliases.impressions, headerMap)) ?? 0,
+      clicks: parseNumberBR(findColumnValue(row, aliases.clicks, headerMap)) ?? 0,
+      ctr: parseNumberBR(findColumnValue(row, aliases.ctr, headerMap)),
+      cpm: parseNumberBR(findColumnValue(row, aliases.cpm, headerMap)),
+      cpc: parseNumberBR(findColumnValue(row, aliases.cpc, headerMap)),
+      conversions: parseNumberBR(findColumnValue(row, aliases.conversions, headerMap)) ?? 0,
+      costPerConversion: parseNumberBR(findColumnValue(row, aliases.costPerConversion, headerMap)),
+      reach: aliases.reach.length > 0 ? (parseNumberBR(findColumnValue(row, aliases.reach, headerMap)) ?? null) : null,
+      budget: parseNumberBR(findColumnValue(row, aliases.budget, headerMap)),
+    };
+    records.push(rec);
+  }
+
+  // Aggregate per-row records by campaignNameRaw if there are dates (multiple days per campaign)
+  let finalRecords = records;
+  if (minDate && maxDate) {
+    const byName = new Map<string, ParsedRecord>();
+    for (const r of records) {
+      const existing = byName.get(r.campaignNameRaw);
+      if (!existing) { byName.set(r.campaignNameRaw, { ...r }); continue; }
+      existing.spend += r.spend;
+      existing.impressions += r.impressions;
+      existing.clicks += r.clicks;
+      existing.conversions += r.conversions;
+      if (r.reach != null) existing.reach = (existing.reach ?? 0) + r.reach;
+      // Keep budget as max
+      if (r.budget != null) existing.budget = Math.max(existing.budget ?? 0, r.budget);
+      // Recompute derived metrics
+      existing.ctr = existing.impressions > 0 ? (existing.clicks / existing.impressions) * 100 : null;
+      existing.cpm = existing.impressions > 0 ? (existing.spend / existing.impressions) * 1000 : null;
+      existing.cpc = existing.clicks > 0 ? existing.spend / existing.clicks : null;
+      existing.costPerConversion = existing.conversions > 0 ? existing.spend / existing.conversions : null;
+    }
+    finalRecords = Array.from(byName.values());
+  }
+
+  // Determine period: use date columns if present, else best guess from preamble
+  let periodStart: string | null = null;
+  let periodEnd: string | null = null;
+  if (minDate && maxDate) {
+    periodStart = minDate.toISOString().slice(0, 10);
+    periodEnd = maxDate.toISOString().slice(0, 10);
+  } else {
+    // Try to find date range in preamble
+    const blob = preambleLines.join("\n");
+    const m = blob.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2}).{0,10}(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2})/);
+    if (m) {
+      const a = parseDate(m[1]); const b = parseDate(m[2]);
+      if (a && b) { periodStart = a.toISOString().slice(0, 10); periodEnd = b.toISOString().slice(0, 10); }
+    }
+  }
+
+  let isoWeekVal: number | null = null;
+  let year: number | null = null;
+  let weekStart: string | null = null;
+  let weekEnd: string | null = null;
+  if (periodStart) {
+    const d = new Date(periodStart + "T00:00:00Z");
+    const { year: y, week } = getIsoWeek(d);
+    isoWeekVal = week; year = y;
+    const range = isoWeekRange(y, week);
+    weekStart = range.start; weekEnd = range.end;
+  } else {
+    warnings.push("Período da semana não detectado — selecione manualmente.");
+  }
+
+  return {
+    platform,
+    periodStart, periodEnd,
+    isoWeek: isoWeekVal, year, weekStart, weekEnd,
+    records: finalRecords,
+    uniqueCampaigns: Array.from(uniqueCampaigns),
+    warnings,
+  };
+}

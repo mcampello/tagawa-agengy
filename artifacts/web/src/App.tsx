@@ -1,0 +1,73 @@
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import NotFound from "@/pages/not-found";
+import { useAuth } from "@workspace/replit-auth-web";
+
+// Pages
+import Login from "./pages/login";
+import Overview from "./pages/overview";
+import Clients from "./pages/clients";
+import Products from "./pages/products";
+import ProductDashboard from "./pages/product-dashboard";
+import ProductImport from "./pages/product-import";
+import ProductWeeks from "./pages/product-weeks";
+
+import { DashboardShell } from "./components/shell/DashboardShell";
+import { Loader2 } from "lucide-react";
+
+const queryClient = new QueryClient();
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-[var(--tg-red)]" /></div>;
+  }
+
+  if (!isAuthenticated) {
+    return <Redirect to="/login" />;
+  }
+
+  return <>{children}</>;
+}
+
+function Router() {
+  return (
+    <Switch>
+      <Route path="/login" component={Login} />
+      
+      <Route>
+        <RequireAuth>
+          <DashboardShell>
+            <Switch>
+              <Route path="/" component={Overview} />
+              <Route path="/clientes" component={Clients} />
+              <Route path="/clientes/:clientId/produtos" component={Products} />
+              <Route path="/produtos/:productId" component={ProductDashboard} />
+              <Route path="/produtos/:productId/importar" component={ProductImport} />
+              <Route path="/produtos/:productId/semanas" component={ProductWeeks} />
+              <Route component={NotFound} />
+            </Switch>
+          </DashboardShell>
+        </RequireAuth>
+      </Route>
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+          <Router />
+        </WouterRouter>
+        <Toaster />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

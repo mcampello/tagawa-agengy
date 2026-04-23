@@ -1,0 +1,165 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif+JP:wght@300;400;500;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./styles/colors_and_type.css";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--bg-1);
+  --color-foreground: var(--fg-1);
+  --color-border: var(--stroke-1);
+  --color-input: var(--bg-3);
+  --color-ring: var(--tg-red);
+
+  --color-card: var(--bg-2);
+  --color-card-foreground: var(--fg-1);
+  --color-card-border: var(--stroke-1);
+
+  --color-popover: var(--bg-3);
+  --color-popover-foreground: var(--fg-1);
+  --color-popover-border: var(--stroke-1);
+
+  --color-primary: var(--tg-red);
+  --color-primary-foreground: var(--tg-cream-soft);
+  --color-primary-border: var(--tg-red-deep);
+
+  --color-secondary: var(--tg-cream-deep);
+  --color-secondary-foreground: var(--tg-ink);
+  --color-secondary-border: var(--stroke-1);
+
+  --color-muted: var(--tg-cream-deep);
+  --color-muted-foreground: var(--tg-ink-mute);
+  --color-muted-border: var(--stroke-1);
+
+  --color-accent: var(--tg-red-wash);
+  --color-accent-foreground: var(--tg-red-deep);
+  --color-accent-border: var(--stroke-1);
+
+  --color-destructive: var(--tg-red-deep);
+  --color-destructive-foreground: var(--tg-cream-soft);
+  --color-destructive-border: var(--tg-red-deep);
+
+  --color-chart-1: var(--tg-red);
+  --color-chart-2: var(--tg-ink);
+  --color-chart-3: var(--tg-accent-gold);
+  --color-chart-4: var(--tg-accent-matcha);
+  --color-chart-5: var(--tg-ink-mute);
+
+  --color-sidebar: var(--tg-cream-soft);
+  --color-sidebar-foreground: var(--tg-ink);
+  --color-sidebar-border: var(--stroke-1);
+  --color-sidebar-primary: var(--tg-red);
+  --color-sidebar-primary-foreground: var(--tg-cream-soft);
+  --color-sidebar-primary-border: var(--tg-red-deep);
+  --color-sidebar-accent: var(--tg-red-wash);
+  --color-sidebar-accent-foreground: var(--tg-red-deep);
+  --color-sidebar-accent-border: var(--stroke-1);
+  --color-sidebar-ring: var(--tg-red);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-lg);
+}
+
+:root {
+  --button-outline: rgba(26, 21, 18, 0.10);
+  --badge-outline: rgba(26, 21, 18, 0.05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(26, 21, 18, 0.04);
+  --elevate-2: rgba(26, 21, 18, 0.08);
+  --radius: var(--r-md);
+
+  --shadow-2xs: var(--shadow-1);
+  --shadow-xs: var(--shadow-1);
+  --shadow-sm: var(--shadow-1);
+  --shadow: var(--shadow-2);
+  --shadow-md: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
+  --shadow-xl: var(--shadow-3);
+  --shadow-2xl: var(--shadow-3);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    border-color: var(--stroke-1);
+  }
+
+  html, body {
+    background: var(--bg-1);
+    color: var(--fg-1);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Platform native colors (tokens for badges) */
+  :root {
+    --platform-meta: #0866FF;
+    --platform-google: #4285F4;
+    --platform-tiktok: #EE1D52;
+  }
+}
+
+@layer utilities {
+  .font-serif { font-family: var(--font-serif); }
+  .font-jp { font-family: var(--font-jp); }
+
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: var(--fs-eyebrow);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-wide);
+    color: var(--fg-3);
+  }
+
+  input[type="search"]::-webkit-search-cancel-button { @apply hidden; }
+
+  .no-default-hover-elevate {}
+  .no-default-active-elevate {}
+
+  .hover-elevate:not(.no-default-hover-elevate),
+  .active-elevate:not(.no-default-active-elevate),
+  .hover-elevate-2:not(.no-default-hover-elevate),
+  .active-elevate-2:not(.no-default-active-elevate) {
+    position: relative;
+    z-index: 0;
+  }
+
+  .hover-elevate:not(.no-default-hover-elevate)::after,
+  .active-elevate:not(.no-default-active-elevate)::after,
+  .hover-elevate-2:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:not(.no-default-active-elevate)::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    border-radius: inherit;
+    z-index: 999;
+  }
+
+  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-1);
+  }
+
+  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-2);
+  }
+
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate-2:not(.no-active-interaction-elevate)::after {
+    inset: -1px;
+  }
+}

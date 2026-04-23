@@ -1,36 +1,736 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 1.0.0
+  description: Tagawa Performance API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: clients
+  - name: products
+  - name: campaigns
+  - name: weeks
+  - name: imports
+  - name: performance
+  - name: insights
+  - name: overview
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
           content:
             application/json:
+              schema: { $ref: "#/components/schemas/HealthStatus" }
+
+  /auth/user:
+    get:
+      operationId: getCurrentAuthUser
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user (or null if not authenticated)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetCurrentAuthUserResponse" }
+
+  /clients:
+    get:
+      operationId: listClients
+      tags: [clients]
+      responses:
+        "200":
+          description: List of clients
+          content:
+            application/json:
               schema:
-                $ref: "#/components/schemas/HealthStatus"
+                type: array
+                items: { $ref: "#/components/schemas/Client" }
+    post:
+      operationId: createClient
+      tags: [clients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateClientBody" }
+      responses:
+        "200":
+          description: Created client
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+  /clients/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateClient
+      tags: [clients]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateClientBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+    delete:
+      operationId: deleteClient
+      tags: [clients]
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      parameters:
+        - { in: query, name: clientId, schema: { type: string } }
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Product" }
+    post:
+      operationId: createProduct
+      tags: [products]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProductBody" }
+      responses:
+        "200":
+          description: Created product
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+  /products/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      operationId: getProduct
+      tags: [products]
+      responses:
+        "200":
+          description: Product detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProductBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+
+  /campaigns:
+    get:
+      operationId: listCampaigns
+      tags: [campaigns]
+      parameters:
+        - { in: query, name: productId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: List of campaigns
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Campaign" }
+    post:
+      operationId: createCampaign
+      tags: [campaigns]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCampaignBody" }
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Campaign" }
+
+  /campaign-mappings:
+    get:
+      operationId: listCampaignMappings
+      tags: [campaigns]
+      parameters:
+        - { in: query, name: productId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: List of mappings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CampaignMapping" }
+
+  /weeks:
+    get:
+      operationId: listWeeks
+      tags: [weeks]
+      parameters:
+        - { in: query, name: productId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Weeks for product
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Week" }
+  /weeks/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateWeekStatus
+      tags: [weeks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWeekStatusBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Week" }
+
+  /imports:
+    get:
+      operationId: listImports
+      tags: [imports]
+      parameters:
+        - { in: query, name: productId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Imports
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ImportRecord" }
+    post:
+      operationId: createImport
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateImportBody" }
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreateImportResponse" }
+
+  /performance:
+    get:
+      operationId: getPerformance
+      tags: [performance]
+      parameters:
+        - { in: query, name: productId, required: true, schema: { type: string } }
+        - { in: query, name: weekId, schema: { type: string } }
+      responses:
+        "200":
+          description: Performance bundle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PerformanceBundle" }
+
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [performance]
+      parameters:
+        - { in: query, name: productId, required: true, schema: { type: string } }
+        - { in: query, name: weekId, schema: { type: string } }
+      responses:
+        "200":
+          description: Alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Alert" }
+    post:
+      operationId: persistAlerts
+      tags: [performance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PersistAlertsBody" }
+      responses:
+        "200":
+          description: Persisted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+
+  /insights/auto:
+    post:
+      operationId: generateAutoInsights
+      tags: [insights]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AutoInsightsBody" }
+      responses:
+        "200":
+          description: Insights
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutoInsightsResponse" }
+  /insights/chat:
+    post:
+      operationId: chatInsights
+      tags: [insights]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatInsightsBody" }
+      responses:
+        "200":
+          description: Chat reply
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatInsightsResponse" }
+
+  /overview:
+    get:
+      operationId: getOverview
+      tags: [overview]
+      responses:
+        "200":
+          description: Home overview cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/OverviewCard" }
+
 components:
   schemas:
     HealthStatus:
       type: object
-      properties:
-        status:
-          type: string
-      required:
-        - status
+      properties: { status: { type: string } }
+      required: [status]
 
+    OkResponse:
+      type: object
+      properties: { ok: { type: boolean } }
+      required: [ok]
+
+    AuthUser:
+      type: object
+      properties:
+        id: { type: string }
+        email: { type: [string, "null"] }
+        firstName: { type: [string, "null"] }
+        lastName: { type: [string, "null"] }
+        profileImageUrl: { type: [string, "null"] }
+      required: [id]
+
+    GetCurrentAuthUserResponse:
+      type: object
+      properties:
+        user:
+          oneOf:
+            - { $ref: "#/components/schemas/AuthUser" }
+            - { type: "null" }
+      required: [user]
+
+    Platform:
+      type: string
+      enum: [meta, google, tiktok]
+
+    Client:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, userId, name, createdAt]
+
+    CreateClientBody:
+      type: object
+      properties: { name: { type: string, minLength: 1 } }
+      required: [name]
+
+    Product:
+      type: object
+      properties:
+        id: { type: string }
+        clientId: { type: string }
+        clientName: { type: string }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, clientId, name, createdAt]
+
+    CreateProductBody:
+      type: object
+      properties:
+        clientId: { type: string }
+        name: { type: string, minLength: 1 }
+      required: [clientId, name]
+
+    Campaign:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        name: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        createdAt: { type: string, format: date-time }
+      required: [id, productId, name, platform, createdAt]
+
+    CreateCampaignBody:
+      type: object
+      properties:
+        productId: { type: string }
+        name: { type: string, minLength: 1 }
+        platform: { $ref: "#/components/schemas/Platform" }
+      required: [productId, name, platform]
+
+    CampaignMapping:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        campaignNameRaw: { type: string }
+        campaignId: { type: string }
+      required: [id, productId, platform, campaignNameRaw, campaignId]
+
+    WeekStatus:
+      type: string
+      enum: [pendente, sem_veiculacao, importada]
+
+    Week:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        isoWeek: { type: integer }
+        year: { type: integer }
+        weekStart: { type: string }
+        weekEnd: { type: string }
+        status: { $ref: "#/components/schemas/WeekStatus" }
+        noDataReason: { type: [string, "null"] }
+        importedPlatforms:
+          type: array
+          items: { $ref: "#/components/schemas/Platform" }
+      required: [id, productId, isoWeek, year, weekStart, weekEnd, status, importedPlatforms]
+
+    UpdateWeekStatusBody:
+      type: object
+      properties:
+        status: { $ref: "#/components/schemas/WeekStatus" }
+        noDataReason: { type: [string, "null"] }
+      required: [status]
+
+    ImportRecord:
+      type: object
+      properties:
+        id: { type: string }
+        productId: { type: string }
+        weekId: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        periodStart: { type: string }
+        periodEnd: { type: string }
+        rowCount: { type: integer }
+        importedAt: { type: string, format: date-time }
+      required: [id, productId, weekId, platform, periodStart, periodEnd, rowCount, importedAt]
+
+    NormalizedRecord:
+      type: object
+      properties:
+        campaignNameRaw: { type: string }
+        status: { type: [string, "null"] }
+        spend: { type: number }
+        impressions: { type: integer }
+        clicks: { type: integer }
+        ctr: { type: [number, "null"] }
+        cpm: { type: [number, "null"] }
+        cpc: { type: [number, "null"] }
+        conversions: { type: number }
+        costPerConversion: { type: [number, "null"] }
+        reach: { type: [integer, "null"] }
+        budget: { type: [number, "null"] }
+      required: [campaignNameRaw, spend, impressions, clicks, conversions]
+
+    CampaignBinding:
+      type: object
+      description: Maps a raw campaign name to either an existing campaign or a new campaign to create.
+      properties:
+        campaignNameRaw: { type: string }
+        campaignId: { type: [string, "null"] }
+        createIfMissing: { type: boolean }
+      required: [campaignNameRaw]
+
+    CreateImportBody:
+      type: object
+      properties:
+        productId: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        isoWeek: { type: integer }
+        year: { type: integer }
+        weekStart: { type: string }
+        weekEnd: { type: string }
+        periodStart: { type: string }
+        periodEnd: { type: string }
+        overwrite: { type: boolean }
+        bindings:
+          type: array
+          items: { $ref: "#/components/schemas/CampaignBinding" }
+        records:
+          type: array
+          items: { $ref: "#/components/schemas/NormalizedRecord" }
+      required: [productId, platform, isoWeek, year, weekStart, weekEnd, periodStart, periodEnd, bindings, records]
+
+    CreateImportResponse:
+      type: object
+      properties:
+        importId: { type: string }
+        weekId: { type: string }
+        rowCount: { type: integer }
+        overwritten: { type: boolean }
+      required: [importId, weekId, rowCount, overwritten]
+
+    KpiVariation:
+      type: object
+      properties:
+        current: { type: number }
+        previous: { type: [number, "null"] }
+        deltaPct: { type: [number, "null"] }
+      required: [current]
+
+    PerformanceKpis:
+      type: object
+      properties:
+        spend: { $ref: "#/components/schemas/KpiVariation" }
+        impressions: { $ref: "#/components/schemas/KpiVariation" }
+        clicks: { $ref: "#/components/schemas/KpiVariation" }
+        conversions: { $ref: "#/components/schemas/KpiVariation" }
+        cpm: { $ref: "#/components/schemas/KpiVariation" }
+        cpc: { $ref: "#/components/schemas/KpiVariation" }
+        ctr: { $ref: "#/components/schemas/KpiVariation" }
+        cpa: { $ref: "#/components/schemas/KpiVariation" }
+      required: [spend, impressions, clicks, conversions, cpm, cpc, ctr, cpa]
+
+    PlatformBreakdown:
+      type: object
+      properties:
+        platform: { $ref: "#/components/schemas/Platform" }
+        spend: { type: number }
+        impressions: { type: integer }
+        clicks: { type: integer }
+        conversions: { type: number }
+        cpm: { type: [number, "null"] }
+        cpc: { type: [number, "null"] }
+        ctr: { type: [number, "null"] }
+        cpa: { type: [number, "null"] }
+        prevSpend: { type: [number, "null"] }
+        prevImpressions: { type: [integer, "null"] }
+        prevClicks: { type: [integer, "null"] }
+        prevConversions: { type: [number, "null"] }
+      required: [platform, spend, impressions, clicks, conversions]
+
+    TimeseriesPoint:
+      type: object
+      properties:
+        weekId: { type: string }
+        label: { type: string }
+        spend: { type: number }
+        conversions: { type: number }
+      required: [weekId, label, spend, conversions]
+
+    CampaignRow:
+      type: object
+      properties:
+        campaignId: { type: string }
+        campaignName: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        status: { type: [string, "null"] }
+        spend: { type: number }
+        impressions: { type: integer }
+        clicks: { type: integer }
+        ctr: { type: [number, "null"] }
+        cpm: { type: [number, "null"] }
+        cpc: { type: [number, "null"] }
+        conversions: { type: number }
+        cpa: { type: [number, "null"] }
+        budget: { type: [number, "null"] }
+        reach: { type: [integer, "null"] }
+        prevSpend: { type: [number, "null"] }
+        prevCpa: { type: [number, "null"] }
+        prevCtr: { type: [number, "null"] }
+        prevCpm: { type: [number, "null"] }
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/TagRef" }
+      required: [campaignId, campaignName, platform, spend, impressions, clicks, conversions, tags]
+
+    TagRef:
+      type: object
+      properties:
+        id: { type: string }
+        value: { type: string }
+        normalizedValue: { type: string }
+        category: { type: string }
+      required: [id, value, normalizedValue, category]
+
+    PerformanceBundle:
+      type: object
+      properties:
+        weekId: { type: [string, "null"] }
+        previousWeekId: { type: [string, "null"] }
+        kpis: { $ref: "#/components/schemas/PerformanceKpis" }
+        platforms:
+          type: array
+          items: { $ref: "#/components/schemas/PlatformBreakdown" }
+        timeseries:
+          type: array
+          items: { $ref: "#/components/schemas/TimeseriesPoint" }
+        campaigns:
+          type: array
+          items: { $ref: "#/components/schemas/CampaignRow" }
+      required: [kpis, platforms, timeseries, campaigns]
+
+    Alert:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        level: { type: string }
+        title: { type: string }
+        message: { type: string }
+        campaignId: { type: [string, "null"] }
+        weekId: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+      required: [id, kind, level, title, message, createdAt]
+
+    AlertInput:
+      type: object
+      properties:
+        kind: { type: string }
+        level: { type: string }
+        title: { type: string }
+        message: { type: string }
+        campaignId: { type: [string, "null"] }
+      required: [kind, level, title, message]
+
+    PersistAlertsBody:
+      type: object
+      properties:
+        productId: { type: string }
+        weekId: { type: [string, "null"] }
+        alerts:
+          type: array
+          items: { $ref: "#/components/schemas/AlertInput" }
+      required: [productId, alerts]
+
+    AutoInsightsBody:
+      type: object
+      properties:
+        productId: { type: string }
+        weekId: { type: [string, "null"] }
+        context: { type: string, description: "Pre-aggregated dataset summary" }
+      required: [productId, context]
+
+    AutoInsightsResponse:
+      type: object
+      properties:
+        insights:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              body: { type: string }
+            required: [title, body]
+      required: [insights]
+
+    ChatMessage:
+      type: object
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+      required: [role, content]
+
+    ChatInsightsBody:
+      type: object
+      properties:
+        productId: { type: string }
+        weekId: { type: [string, "null"] }
+        context: { type: string }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/ChatMessage" }
+      required: [productId, context, history]
+
+    ChatInsightsResponse:
+      type: object
+      properties:
+        reply: { type: string }
+      required: [reply]
+
+    OverviewCard:
+      type: object
+      properties:
+        productId: { type: string }
+        productName: { type: string }
+        clientId: { type: string }
+        clientName: { type: string }
+        currentWeekStatus: { $ref: "#/components/schemas/WeekStatus" }
+        importedPlatforms:
+          type: array
+          items: { $ref: "#/components/schemas/Platform" }
+        criticalAlertCount: { type: integer }
+        warningAlertCount: { type: integer }
+        statusColor: { type: string, enum: [green, yellow, gray, red] }
+      required: [productId, productName, clientId, clientName, currentWeekStatus, importedPlatforms, criticalAlertCount, warningAlertCount, statusColor]
