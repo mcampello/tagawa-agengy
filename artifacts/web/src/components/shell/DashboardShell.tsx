@@ -2,7 +2,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   BarChart3, Users, LogOut, Upload, CalendarDays, Megaphone,
-  ChevronRight, ChevronDown, Folder, FolderOpen,
+  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@workspace/api-client-react";
 import type { Client, Product, Week } from "@workspace/api-client-react";
 import { useQueries } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 // Backend taxonomy: pendente | importada | sem_veiculacao
 const STATUS_COLOR: Record<string, string> = {
@@ -24,6 +24,8 @@ const STATUS_PRIORITY: Record<string, number> = {
   sem_veiculacao: 1,
   importada: 2,
 };
+
+const SIDEBAR_STORAGE_KEY = "tg.sidebar.collapsed";
 
 function statusLabel(s: string): string {
   if (s === "importada") return "Importada";
@@ -131,6 +133,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [matchProduct, productParams] = useRoute("/produtos/:productId/*?");
   const productId = matchProduct && productParams ? productParams.productId : null;
 
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+    return window.matchMedia?.("(max-width: 1024px)").matches ?? false;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
+  }, [collapsed]);
+
   const { data: clients } = useListClients({ query: { queryKey: getListClientsQueryKey() } });
   const { data: products } = useListProducts(undefined, { query: { queryKey: getListProductsQueryKey() } });
 
@@ -173,91 +188,115 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-[100dvh] flex w-full bg-[var(--bg-1)] text-[var(--fg-1)]">
-      <aside className="w-72 border-r border-[var(--stroke-1)] flex flex-col bg-[var(--bg-2)] shrink-0">
-        <div className="p-6">
-          <Link href="/">
-            <img src={`${import.meta.env.BASE_URL}logo-tagawa-red.svg`} alt="Tagawa" className="h-8" />
-          </Link>
+      <aside
+        className={`${collapsed ? "w-16" : "w-72"} border-r border-[var(--stroke-1)] flex flex-col bg-[var(--bg-2)] shrink-0 transition-[width] duration-200 ease-out overflow-hidden`}
+      >
+        <div className={`${collapsed ? "px-3 py-4 flex justify-center" : "p-6 flex items-center justify-between gap-2"}`}>
+          {!collapsed && (
+            <Link href="/">
+              <img src={`${import.meta.env.BASE_URL}logo-tagawa-red.svg`} alt="Tagawa" className="h-8" />
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
+            title={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
+            className="p-1.5 rounded-md text-[var(--fg-3)] hover:bg-[var(--elevate-1)] hover:text-[var(--fg-1)] transition-colors"
+          >
+            {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          </button>
         </div>
 
-        <nav className="flex-1 px-4 space-y-6 overflow-y-auto">
+        <nav className={`flex-1 ${collapsed ? "px-2" : "px-4"} space-y-6 overflow-y-auto`}>
           <div className="space-y-1">
-            <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Navegação</div>
+            {!collapsed && <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Navegação</div>}
             <Link
               href="/"
-              className={`flex items-center gap-3 px-2 py-2 rounded-md transition-colors ${location === "/" ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+              title="Visão Geral"
+              className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === "/" ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
             >
-              <BarChart3 className="w-4 h-4" />
-              <span className="font-medium">Visão Geral</span>
+              <BarChart3 className="w-4 h-4 shrink-0" />
+              {!collapsed && <span className="font-medium">Visão Geral</span>}
             </Link>
             <Link
               href="/clientes"
-              className={`flex items-center gap-3 px-2 py-2 rounded-md transition-colors ${location.startsWith("/clientes") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+              title="Clientes"
+              className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location.startsWith("/clientes") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
             >
-              <Users className="w-4 h-4" />
-              <span className="font-medium">Clientes</span>
+              <Users className="w-4 h-4 shrink-0" />
+              {!collapsed && <span className="font-medium">Clientes</span>}
             </Link>
           </div>
 
-          <div className="space-y-1">
-            <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Clientes & Produtos</div>
-            {(!clients || !products) ? (
-              <div className="text-xs text-[var(--fg-4)] px-2 py-1">Carregando…</div>
-            ) : sortedClients.length === 0 ? (
-              <div className="text-xs text-[var(--fg-4)] px-2 py-1">Nenhum cliente cadastrado.</div>
-            ) : (
-              <ul className="space-y-0.5">
-                {sortedClients.map((c) => (
-                  <ClientNode key={c.id} client={c} products={products} weeksByProduct={weeksByProduct} activeProductId={productId} />
-                ))}
-              </ul>
-            )}
-            <div className="px-2 pt-2 flex items-center gap-3 text-[10px] text-[var(--fg-4)] flex-wrap">
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.pendente }} /> Pendente</span>
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.sem_veiculacao }} /> Sem veiculação</span>
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.importada }} /> Importada</span>
+          {!collapsed && (
+            <div className="space-y-1">
+              <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Clientes & Produtos</div>
+              {(!clients || !products) ? (
+                <div className="text-xs text-[var(--fg-4)] px-2 py-1">Carregando…</div>
+              ) : sortedClients.length === 0 ? (
+                <div className="text-xs text-[var(--fg-4)] px-2 py-1">Nenhum cliente cadastrado.</div>
+              ) : (
+                <ul className="space-y-0.5">
+                  {sortedClients.map((c) => (
+                    <ClientNode key={c.id} client={c} products={products} weeksByProduct={weeksByProduct} activeProductId={productId} />
+                  ))}
+                </ul>
+              )}
+              <div className="px-2 pt-2 flex items-center gap-3 text-[10px] text-[var(--fg-4)] flex-wrap">
+                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.pendente }} /> Pendente</span>
+                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.sem_veiculacao }} /> Sem veiculação</span>
+                <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.importada }} /> Importada</span>
+              </div>
             </div>
-          </div>
+          )}
 
           {productId && (
             <div className="space-y-1">
-              <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Produto Atual</div>
+              {!collapsed && <div className="eyebrow px-2 mb-2 text-[var(--fg-4)]">Produto Atual</div>}
               <Link
                 href={`/produtos/${productId}/importar`}
-                className={`flex items-center gap-3 px-2 py-2 rounded-md transition-colors ${location === `/produtos/${productId}/importar` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+                title="Importar"
+                className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === `/produtos/${productId}/importar` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
               >
-                <Upload className="w-4 h-4" />
-                <span className="font-medium">Importar</span>
+                <Upload className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="font-medium">Importar</span>}
               </Link>
               <Link
                 href={`/produtos/${productId}/semanas`}
-                className={`flex items-center gap-3 px-2 py-2 rounded-md transition-colors ${location === `/produtos/${productId}/semanas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+                title="Semanas"
+                className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === `/produtos/${productId}/semanas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
               >
-                <CalendarDays className="w-4 h-4" />
-                <span className="font-medium">Semanas</span>
+                <CalendarDays className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="font-medium">Semanas</span>}
               </Link>
               <Link
                 href={`/produtos/${productId}/campanhas`}
-                className={`flex items-center gap-3 px-2 py-2 rounded-md transition-colors ${location === `/produtos/${productId}/campanhas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+                title="Campanhas"
+                className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === `/produtos/${productId}/campanhas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
               >
-                <Megaphone className="w-4 h-4" />
-                <span className="font-medium">Campanhas</span>
+                <Megaphone className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="font-medium">Campanhas</span>}
               </Link>
             </div>
           )}
         </nav>
 
-        <div className="p-4 border-t border-[var(--stroke-1)] space-y-3">
-          <div className="px-2">
-            <div className="text-xs text-[var(--fg-3)] truncate">{user?.email}</div>
-          </div>
+        <div className={`${collapsed ? "p-2" : "p-4"} border-t border-[var(--stroke-1)] space-y-3`}>
+          {!collapsed && (
+            <div className="px-2">
+              <div className="text-xs text-[var(--fg-3)] truncate">{user?.email}</div>
+            </div>
+          )}
           <Button
             variant="ghost"
             onClick={() => { void logout(); }}
-            className="w-full justify-start text-[var(--fg-2)] hover:text-[var(--tg-red)]"
+            title="Sair"
+            aria-label="Sair"
+            className={`w-full ${collapsed ? "justify-center px-0" : "justify-start"} text-[var(--fg-2)] hover:text-[var(--tg-red)]`}
           >
-            <LogOut className="w-4 h-4 mr-2" />
-            Sair
+            <LogOut className={`w-4 h-4 ${collapsed ? "" : "mr-2"}`} />
+            {!collapsed && "Sair"}
           </Button>
         </div>
       </aside>
