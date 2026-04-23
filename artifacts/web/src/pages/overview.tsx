@@ -44,8 +44,8 @@ export default function Overview() {
               <CardContent>
                 <div className="flex items-center gap-4 mt-4">
                   <div className="flex -space-x-2">
-                    {['meta', 'google', 'tiktok'].map(p => {
-                      const isImported = card.importedPlatforms.includes(p as any);
+                    {(['meta', 'google', 'tiktok'] as const).map(p => {
+                      const isImported = card.importedPlatforms.includes(p);
                       const colorVar = `--platform-${p}`;
                       return (
                         <div 

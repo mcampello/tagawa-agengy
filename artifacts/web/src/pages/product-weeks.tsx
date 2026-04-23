@@ -1,4 +1,4 @@
-import { useGetProduct, useListWeeks, useUpdateWeekStatus, getListWeeksQueryKey, getGetProductQueryKey } from "@workspace/api-client-react";
+import { useGetProduct, useListWeeks, useUpdateWeekStatus, getListWeeksQueryKey, getGetProductQueryKey, type WeekStatus } from "@workspace/api-client-react";
 import { useRoute } from "wouter";
 import { Loader2 } from "lucide-react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator, BreadcrumbPage } from "@/components/ui/breadcrumb";
@@ -33,9 +33,11 @@ export default function ProductWeeks() {
       setReasonText("");
       setReasonOpen(true);
     } else {
-      updateWeekStatus.mutate({ 
-        id: weekId, 
-        data: { status: newStatus as any, noDataReason: null } 
+      const allowed = new Set<WeekStatus>(["pendente", "importada", "sem_veiculacao"]);
+      if (!allowed.has(newStatus as WeekStatus)) return;
+      updateWeekStatus.mutate({
+        id: weekId,
+        data: { status: newStatus as WeekStatus, noDataReason: null }
       }, {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: getListWeeksQueryKey({ productId }) })
       });
@@ -46,7 +48,7 @@ export default function ProductWeeks() {
     if (!editingWeekId) return;
     updateWeekStatus.mutate({ 
       id: editingWeekId, 
-      data: { status: "sem_veiculacao", noDataReason: reasonText } 
+      data: { status: "sem_veiculacao" as WeekStatus, noDataReason: reasonText } 
     }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListWeeksQueryKey({ productId }) });

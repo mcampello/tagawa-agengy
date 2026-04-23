@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db, importsTable, recordsTable, weeksTable, campaignsTable, campaignMappingsTable, campaignTagsTable, tagsTable, productsTable, clientsTable } from "@workspace/db";
 import { CreateImportBody } from "@workspace/api-zod";
-import { extractTagsFromName } from "@workspace/csv-parser";
+import { extractTagsFromName, getIsoWeek, isoWeekRange } from "@workspace/csv-parser";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
@@ -40,6 +40,43 @@ router.post("/imports", async (req: Request, res: Response) => {
       eq(weeksTable.isoWeek, body.isoWeek),
     ));
     if (!week) {
+      // Retroactive backfill: from imported week up to current ISO week, create any
+      // missing weeks for this product as `pendente` so the checklist shows the gap.
+      const today = new Date();
+      const currentIso = getIsoWeek(today);
+      const importedRange = isoWeekRange(body.year, body.isoWeek);
+      const currentRange = isoWeekRange(currentIso.year, currentIso.week);
+      // iterate calendar week-by-week (Monday) from imported+1 up to current
+      const cursor = new Date(`${importedRange.start}T00:00:00.000Z`);
+      cursor.setUTCDate(cursor.getUTCDate() + 7);
+      const stop = new Date(`${currentRange.start}T00:00:00.000Z`);
+      if (cursor.getTime() <= stop.getTime()) {
+        const existingPairs = new Set(
+          (await tx
+            .select({ y: weeksTable.year, w: weeksTable.isoWeek })
+            .from(weeksTable)
+            .where(eq(weeksTable.productId, body.productId))
+          ).map((r) => `${r.y}-${r.w}`),
+        );
+        let safety = 520; // 10 years cap, prevents any infinite loop
+        while (cursor.getTime() <= stop.getTime() && safety-- > 0) {
+          const iso = getIsoWeek(cursor);
+          const range = isoWeekRange(iso.year, iso.week);
+          const key = `${iso.year}-${iso.week}`;
+          if (!existingPairs.has(key)) {
+            await tx.insert(weeksTable).values({
+              productId: body.productId,
+              isoWeek: iso.week,
+              year: iso.year,
+              weekStart: range.start,
+              weekEnd: range.end,
+              status: "pendente",
+            }).onConflictDoNothing();
+            existingPairs.add(key);
+          }
+          cursor.setUTCDate(cursor.getUTCDate() + 7);
+        }
+      }
       [week] = await tx.insert(weeksTable).values({
         productId: body.productId,
         isoWeek: body.isoWeek,

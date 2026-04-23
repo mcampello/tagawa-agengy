@@ -12,23 +12,22 @@ import {
 import type { Client, Product, Week } from "@workspace/api-client-react";
 import { useMemo, useState } from "react";
 
-type WeekStatus = "publicada" | "pendente" | "atrasada" | string;
-
+// Backend taxonomy: pendente | importada | sem_veiculacao
 const STATUS_COLOR: Record<string, string> = {
-  publicada: "var(--tg-accent-green, #2F7D5B)",
-  pendente: "var(--tg-accent-gold, #C58E2A)",
-  atrasada: "var(--tg-red, #B4161B)",
+  pendente: "var(--tg-red, #B4161B)",
+  sem_veiculacao: "var(--tg-accent-gold, #C58E2A)",
+  importada: "var(--tg-accent-matcha, #2F7D5B)",
 };
 const STATUS_PRIORITY: Record<string, number> = {
-  atrasada: 0,
-  pendente: 1,
-  publicada: 2,
+  pendente: 0,
+  sem_veiculacao: 1,
+  importada: 2,
 };
 
-function statusLabel(s: WeekStatus): string {
-  if (s === "publicada") return "Publicada";
+function statusLabel(s: string): string {
+  if (s === "importada") return "Importada";
   if (s === "pendente") return "Pendente";
-  if (s === "atrasada") return "Atrasada";
+  if (s === "sem_veiculacao") return "Sem Veiculação";
   return s;
 }
 
@@ -64,7 +63,7 @@ function ClientNode({ client, products, activeProductId }: { client: Client; pro
 function ProductNode({ product, active }: { product: Product; active: boolean }) {
   const { data: weeks } = useListWeeks(
     { productId: product.id },
-    { query: { enabled: active, queryKey: getListWeeksQueryKey({ productId: product.id }) } },
+    { query: { queryKey: getListWeeksQueryKey({ productId: product.id }) } },
   );
 
   const sortedWeeks = useMemo(() => {
@@ -78,6 +77,10 @@ function ProductNode({ product, active }: { product: Product; active: boolean })
     });
   }, [weeks]);
 
+  // checklist preview: most-critical first 4 weeks for any product (visible inline)
+  const preview = sortedWeeks.slice(0, 4);
+  const criticalCount = sortedWeeks.filter((w) => w.status === "pendente").length;
+
   return (
     <li>
       <Link
@@ -85,6 +88,19 @@ function ProductNode({ product, active }: { product: Product; active: boolean })
         className={`flex items-center gap-2 px-2 py-1 rounded-md text-sm transition-colors ${active ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-medium" : "hover:bg-[var(--elevate-1)] text-[var(--fg-2)]"}`}
       >
         <span className="truncate flex-1">{product.name}</span>
+        <span className="flex items-center gap-0.5 shrink-0" aria-label="Status das semanas">
+          {preview.map((w) => (
+            <span
+              key={w.id}
+              className="inline-block w-1.5 h-1.5 rounded-full"
+              style={{ background: STATUS_COLOR[w.status] ?? "var(--fg-4)" }}
+              title={`S${w.isoWeek}/${w.year} — ${statusLabel(w.status)}`}
+            />
+          ))}
+          {criticalCount > 0 && (
+            <span className="ml-1 text-[10px] tabular-nums text-[var(--tg-red)]">{criticalCount}</span>
+          )}
+        </span>
       </Link>
       {active && sortedWeeks.length > 0 && (
         <ul className="ml-3 mt-1 space-y-0.5">
@@ -156,10 +172,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 ))}
               </ul>
             )}
-            <div className="px-2 pt-2 flex items-center gap-3 text-[10px] text-[var(--fg-4)]">
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.atrasada }} /> Atrasada</span>
+            <div className="px-2 pt-2 flex items-center gap-3 text-[10px] text-[var(--fg-4)] flex-wrap">
               <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.pendente }} /> Pendente</span>
-              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.publicada }} /> Publicada</span>
+              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.sem_veiculacao }} /> Sem veiculação</span>
+              <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_COLOR.importada }} /> Importada</span>
             </div>
           </div>
 
