@@ -13,6 +13,7 @@ import Products from "./pages/products";
 import ProductDashboard from "./pages/product-dashboard";
 import ProductImport from "./pages/product-import";
 import ProductWeeks from "./pages/product-weeks";
+import ProductCampaigns from "./pages/product-campaigns";
 
 import { DashboardShell } from "./components/shell/DashboardShell";
 import { Loader2 } from "lucide-react";
@@ -48,6 +49,7 @@ function Router() {
               <Route path="/produtos/:productId" component={ProductDashboard} />
               <Route path="/produtos/:productId/importar" component={ProductImport} />
               <Route path="/produtos/:productId/semanas" component={ProductWeeks} />
+              <Route path="/produtos/:productId/campanhas" component={ProductCampaigns} />
               <Route component={NotFound} />
             </Switch>
           </DashboardShell>

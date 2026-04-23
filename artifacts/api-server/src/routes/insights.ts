@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { getAnthropic, isAnthropicConfigured } from "@workspace/integrations-anthropic-ai";
 import { GenerateAutoInsightsBody, ChatInsightsBody } from "@workspace/api-zod";
 import { db, productsTable, clientsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -42,8 +42,12 @@ router.post("/insights/auto", async (req: Request, res: Response) => {
 - title: até 60 caracteres
 - body: 1 a 3 frases, máximo 300 caracteres`;
 
+  if (!isAnthropicConfigured()) {
+    res.status(503).json({ error: "Integração de IA indisponível." });
+    return;
+  }
   try {
-    const message = await anthropic.messages.create({
+    const message = await getAnthropic().messages.create({
       model: MODEL,
       max_tokens: 2048,
       system: SYSTEM_PROMPT,
@@ -82,8 +86,12 @@ router.post("/insights/chat", async (req: Request, res: Response) => {
     ...body.history.map(m => ({ role: m.role as "user" | "assistant", content: m.content })),
   ];
 
+  if (!isAnthropicConfigured()) {
+    res.status(503).json({ error: "Integração de IA indisponível." });
+    return;
+  }
   try {
-    const message = await anthropic.messages.create({
+    const message = await getAnthropic().messages.create({
       model: MODEL,
       max_tokens: 2048,
       system: SYSTEM_PROMPT,

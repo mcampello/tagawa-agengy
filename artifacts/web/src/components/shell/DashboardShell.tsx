@@ -1,7 +1,7 @@
 import { useAuth } from "@workspace/replit-auth-web";
 import { Link, useLocation, useRoute } from "wouter";
 import {
-  BarChart3, Users, LogOut, Upload, CalendarDays,
+  BarChart3, Users, LogOut, Upload, CalendarDays, Megaphone,
   ChevronRight, ChevronDown, Folder, FolderOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -176,7 +176,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <aside className="w-72 border-r border-[var(--stroke-1)] flex flex-col bg-[var(--bg-2)] shrink-0">
         <div className="p-6">
           <Link href="/">
-            <img src="/src/assets/brand/logo-tagawa-red.svg" alt="Tagawa" className="h-8" />
+            <img src={`${import.meta.env.BASE_URL}logo-tagawa-red.svg`} alt="Tagawa" className="h-8" />
           </Link>
         </div>
 
@@ -235,6 +235,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               >
                 <CalendarDays className="w-4 h-4" />
                 <span className="font-medium">Semanas</span>
+              </Link>
+              <Link
+                href={`/produtos/${productId}/campanhas`}
+                className={`flex items-center gap-3 px-2 py-2 rounded-md transition-colors ${location === `/produtos/${productId}/campanhas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+              >
+                <Megaphone className="w-4 h-4" />
+                <span className="font-medium">Campanhas</span>
               </Link>
             </div>
           )}

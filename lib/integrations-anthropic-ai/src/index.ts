@@ -1,1 +1,1 @@
-export { anthropic } from "./client";
+export { anthropic, getAnthropic, isAnthropicConfigured } from "./client";

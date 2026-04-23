@@ -14,6 +14,7 @@ import CampaignsTable from "@/components/perf/CampaignsTable";
 import CrossPlatformAnalysis from "@/components/perf/CrossPlatformAnalysis";
 import InsightsPanel from "@/components/perf/InsightsPanel";
 import AlertsPanel from "@/components/perf/AlertsPanel";
+import DataMissingBand from "@/components/perf/DataMissingBand";
 
 export default function ProductDashboard() {
   const [, params] = useRoute("/produtos/:productId");
@@ -99,6 +100,10 @@ export default function ProductDashboard() {
           </div>
         )}
       </div>
+
+      {selectedWeekId && (
+        <DataMissingBand weeks={sortedWeeks} selectedWeekId={selectedWeekId} />
+      )}
 
       {!selectedWeekId && (
         <div className="py-16 text-center border border-dashed border-[var(--stroke-1)] rounded-lg text-[var(--fg-3)]">
