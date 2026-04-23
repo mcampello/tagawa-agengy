@@ -21,7 +21,28 @@ export function isoWeekRange(year: number, week: number): { start: string; end: 
   };
 }
 
-// Parses dates like "2025-04-21", "21/04/2025", "21-04-2025", "Apr 21, 2025"
+// Portuguese-BR month names (lower-case, accent-stripped) → 1-indexed month
+export const PT_MONTHS: Record<string, number> = {
+  janeiro: 1, jan: 1,
+  fevereiro: 2, fev: 2,
+  marco: 3, mar: 3,
+  abril: 4, abr: 4,
+  maio: 5, mai: 5,
+  junho: 6, jun: 6,
+  julho: 7, jul: 7,
+  agosto: 8, ago: 8,
+  setembro: 9, set: 9,
+  outubro: 10, out: 10,
+  novembro: 11, nov: 11,
+  dezembro: 12, dez: 12,
+};
+
+function stripAccents(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+// Parses dates like "2025-04-21", "21/04/2025", "21-04-2025", "Apr 21, 2025",
+// or Portuguese long-form "24 de março de 2026".
 export function parseDate(value: string): Date | null {
   if (!value) return null;
   const v = value.trim();
@@ -31,6 +52,12 @@ export function parseDate(value: string): Date | null {
   // DD/MM/YYYY or DD-MM-YYYY
   m = v.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  // Portuguese long-form: "24 de março de 2026" / "1 de mar de 2026"
+  m = stripAccents(v.toLowerCase()).match(/^(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4})/);
+  if (m) {
+    const month = PT_MONTHS[m[2]];
+    if (month) return new Date(Date.UTC(+m[3], month - 1, +m[1]));
+  }
   // Fallback to Date.parse
   const t = Date.parse(v);
   if (!isNaN(t)) return new Date(t);

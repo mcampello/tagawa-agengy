@@ -167,9 +167,14 @@ export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResu
     periodStart = minDate.toISOString().slice(0, 10);
     periodEnd = maxDate.toISOString().slice(0, 10);
   } else {
-    // Try to find date range in preamble
+    // Try to find date range in preamble — supports numeric (DD/MM/YYYY,
+    // YYYY-MM-DD) and Portuguese long-form ("24 de março de 2026").
     const blob = preambleLines.join("\n");
-    const m = blob.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2}).{0,10}(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2})/);
+    const numericPattern = /\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}|\d{4}-\d{2}-\d{2}/;
+    const ptPattern = /\d{1,2}\s+de\s+[A-Za-zçÇãÃáÁéÉíÍóÓúÚâÂêÊôÔ]+\s+de\s+\d{4}/i;
+    const rangeAlt = `(${numericPattern.source}|${ptPattern.source})`;
+    const rangeRegex = new RegExp(`${rangeAlt}(?:\\s*[-–—]\\s*|\\s+(?:a|até|ate)\\s+)${rangeAlt}`, "i");
+    const m = blob.match(rangeRegex);
     if (m) {
       const a = parseDate(m[1]); const b = parseDate(m[2]);
       if (a && b) { periodStart = a.toISOString().slice(0, 10); periodEnd = b.toISOString().slice(0, 10); }
