@@ -601,14 +601,17 @@ function ProductPicker({
           )}
         </SelectContent>
       </Select>
-      {state.mode === "new" && (
+      {/* Reserve the input row even when not in "new" mode so the layout
+          doesn't jump when the analyst toggles between options. */}
+      <div className={state.mode === "new" ? "" : "invisible"} aria-hidden={state.mode !== "new"}>
         <Input
-          value={state.name}
+          value={state.mode === "new" ? state.name : ""}
           onChange={(e) => onChange({ mode: "new", name: e.target.value })}
           placeholder="Nome do novo produto"
+          tabIndex={state.mode === "new" ? 0 : -1}
           className="h-7 text-xs bg-[var(--bg-1)] border-[var(--stroke-1)]"
         />
-      )}
+      </div>
     </div>
   );
 }
@@ -791,6 +794,98 @@ function ReviewWizard(props: ReviewWizardProps) {
     writeProductForGroup(cur, { mode: "ignore" });
   }
 
+  // ── Batch actions ──────────────────────────────────────────────────────
+  // Apply each visible group's top suggestion (when one exists) in a single
+  // pass — useful when the analyst has scanned the list and trusts the
+  // automatic matches.
+  function acceptAllSuggestions() {
+    setCampaignState((prev) => {
+      const next = [...prev];
+      for (const g of visibleGroups) {
+        const top = g.suggestions[0];
+        if (!top) continue;
+        const allIndices = new Set<number>(g.campaignIndices);
+        for (const [src, tgt] of Object.entries(mergedInto)) {
+          if (tgt === g.key) {
+            const srcG = groupByKey.get(src);
+            if (srcG) for (const i of srcG.campaignIndices) allIndices.add(i);
+          }
+        }
+        for (const i of allIndices) {
+          next[i] = { ...next[i]!, product: { mode: "existing", id: top.id } };
+        }
+      }
+      return next;
+    });
+  }
+
+  // Mark every group from the current cursor onward as "ignore". Lets the
+  // analyst quickly bail out of the tail of a long, messy import once the
+  // signal-to-noise ratio drops.
+  function ignoreRemaining() {
+    setCampaignState((prev) => {
+      const next = [...prev];
+      for (let idx = safeProductIdx; idx < visibleGroups.length; idx++) {
+        const g = visibleGroups[idx]!;
+        const allIndices = new Set<number>(g.campaignIndices);
+        for (const [src, tgt] of Object.entries(mergedInto)) {
+          if (tgt === g.key) {
+            const srcG = groupByKey.get(src);
+            if (srcG) for (const i of srcG.campaignIndices) allIndices.add(i);
+          }
+        }
+        for (const i of allIndices) {
+          next[i] = { ...next[i]!, product: { mode: "ignore" } };
+        }
+      }
+      return next;
+    });
+  }
+
+  // ── Keyboard shortcuts (products + tags substeps) ──────────────────────
+  // Lets analysts power through long imports without leaving the keyboard.
+  // We attach to window so shortcuts work no matter which control has focus,
+  // but bail out when the user is typing in an input/textarea/contentEditable
+  // so we don't hijack normal text editing.
+  useEffect(() => {
+    if (subStep === "summary") return;
+    const handler = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const tag = t?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || (t && t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (subStep === "products") {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setProductCursor((c) => Math.max(0, c - 1));
+        } else if (e.key === "ArrowRight" || e.key === "Enter") {
+          e.preventDefault();
+          if (safeProductIdx >= visibleGroups.length - 1) {
+            setSubStep(tokens.length > 0 ? "tags" : "summary");
+          } else {
+            setProductCursor((c) => c + 1);
+          }
+        } else if (e.key === "i" || e.key === "I") {
+          e.preventDefault();
+          ignoreCurrent();
+        }
+      } else if (subStep === "tags") {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          if (safeTokenIdx === 0) setSubStep("products");
+          else setTokenCursor((c) => Math.max(0, c - 1));
+        } else if (e.key === "ArrowRight" || e.key === "Enter") {
+          e.preventDefault();
+          if (safeTokenIdx >= tokens.length - 1) setSubStep("summary");
+          else setTokenCursor((c) => c + 1);
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [subStep, safeProductIdx, safeTokenIdx, visibleGroups.length, tokens.length, setProductCursor, setTokenCursor, setSubStep]);
+
   // ── PRODUCTS substep ──
   function renderProducts() {
     if (visibleGroups.length === 0) {
@@ -887,7 +982,7 @@ function ReviewWizard(props: ReviewWizardProps) {
             <Button variant="outline" size="sm" onClick={() => setProductCursor((c) => Math.max(0, c - 1))} disabled={safeProductIdx === 0}>
               Anterior
             </Button>
-            <Button variant="ghost" size="sm" onClick={ignoreCurrent} className="text-[var(--fg-3)]">
+            <Button variant="outline" size="sm" onClick={ignoreCurrent}>
               Ignorar campanhas
             </Button>
           </div>
@@ -901,6 +996,34 @@ function ReviewWizard(props: ReviewWizardProps) {
             )}
           </div>
         </div>
+
+        {visibleGroups.length > 3 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--stroke-1)] pt-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs text-[var(--fg-3)]"
+                onClick={acceptAllSuggestions}
+                title="Aplica a melhor sugestão automática para todos os produtos visíveis"
+              >
+                Aceitar todas as sugestões
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs text-[var(--fg-3)]"
+                onClick={ignoreRemaining}
+                title="Marca todos os produtos a partir deste como ignorados"
+              >
+                Ignorar todos os restantes
+              </Button>
+            </div>
+            <p className="text-[11px] text-[var(--fg-4)]">
+              Atalhos: <kbd className="font-mono">←</kbd>/<kbd className="font-mono">→</kbd> navegar · <kbd className="font-mono">Enter</kbd> avançar · <kbd className="font-mono">I</kbd> ignorar
+            </p>
+          </div>
+        )}
       </div>
     );
   }

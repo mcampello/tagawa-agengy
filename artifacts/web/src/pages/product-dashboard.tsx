@@ -1,7 +1,7 @@
 import { useGetProduct, useListWeeks, useGetPerformance, useListAlerts, usePersistAlerts, getGetProductQueryKey, getListWeeksQueryKey, getGetPerformanceQueryKey } from "@workspace/api-client-react";
 import { Link, useRoute } from "wouter";
 import { useState, useEffect, useRef } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRightPanel } from "@/components/shell/RightPanelContext";
 import { formatWeek } from "@/lib/format";
@@ -91,6 +91,14 @@ export default function ProductDashboard() {
         </div>
 
         <div className="flex items-end gap-2">
+          {product?.clientId && (
+            <Button asChild variant="outline" size="default" className="h-10 gap-2">
+              <Link href={`/clientes/${product.clientId}/importar`}>
+                <Upload className="w-4 h-4" />
+                Importar semana
+              </Link>
+            </Button>
+          )}
           {selectedWeekId && (
             <Button
               variant={rightPanelOpen ? "default" : "outline"}
