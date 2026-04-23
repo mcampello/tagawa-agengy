@@ -143,7 +143,7 @@ export default function ProductDashboard() {
       </div>
 
       {selectedWeekId && (
-        <DataMissingBand weeks={sortedWeeks} selectedWeekId={selectedWeekId} />
+        <DataMissingBand weeks={sortedWeeks} selectedWeekId={selectedWeekId} productId={productId} clientId={product?.clientId} />
       )}
 
       {!selectedWeekId && (

@@ -1,5 +1,6 @@
 import type { Week, Platform } from "@workspace/api-client-react";
-import { AlertTriangle, AlertCircle, Info } from "lucide-react";
+import { AlertTriangle, AlertCircle, Info, ArrowRight } from "lucide-react";
+import { Link } from "wouter";
 
 const PLATFORM_LABEL: Record<Platform, string> = {
   meta: "Meta",
@@ -7,16 +8,26 @@ const PLATFORM_LABEL: Record<Platform, string> = {
   tiktok: "TikTok",
 };
 
+interface DataAlertAction {
+  label: string;
+  href: string;
+}
+
 interface DataAlert {
   level: "critical" | "warning" | "info";
   title: string;
   message: string;
+  action?: DataAlertAction;
 }
 
 interface Props {
   weeks: Week[];
   selectedWeekId: string | undefined;
   expectedPlatforms?: Platform[];
+  // Optional context so each alert can suggest a concrete next step. When
+  // omitted (e.g. legacy callers) alerts simply render without an action.
+  productId?: string;
+  clientId?: string;
 }
 
 function isoKey(w: { year: number; isoWeek: number }) {
@@ -27,11 +38,16 @@ export function computeDataMissingAlerts({
   weeks,
   selectedWeekId,
   expectedPlatforms = ["meta", "google", "tiktok"],
+  productId,
+  clientId,
 }: Props): DataAlert[] {
   const out: DataAlert[] = [];
   if (!selectedWeekId || weeks.length === 0) return out;
   const selected = weeks.find((w) => w.id === selectedWeekId);
   if (!selected) return out;
+
+  const importHref = clientId ? `/clientes/${clientId}/importar` : undefined;
+  const weeksHref = productId ? `/produtos/${productId}/semanas` : undefined;
 
   // 1) Selected week is still pending
   if (selected.status === "pendente") {
@@ -39,6 +55,7 @@ export function computeDataMissingAlerts({
       level: "critical",
       title: "Semana pendente",
       message: "Esta semana ainda não foi importada. Faça o upload do CSV para liberar a análise.",
+      action: importHref ? { label: "Importar agora", href: importHref } : undefined,
     });
   }
 
@@ -50,6 +67,7 @@ export function computeDataMissingAlerts({
         level: "warning",
         title: "Plataforma faltando",
         message: `Sem dados de ${missing.map((p) => PLATFORM_LABEL[p]).join(", ")} para esta semana.`,
+        action: importHref ? { label: "Importar plataforma", href: importHref } : undefined,
       });
     }
   }
@@ -64,6 +82,7 @@ export function computeDataMissingAlerts({
       level: "warning",
       title: "Lacuna no histórico",
       message: `Há ${pendingGap.length} semana(s) anterior(es) sem importação. A análise comparativa pode ficar incompleta.`,
+      action: weeksHref ? { label: "Ver semanas", href: weeksHref } : undefined,
     });
   }
 
@@ -74,6 +93,7 @@ export function computeDataMissingAlerts({
       level: "warning",
       title: "Importação atrasada",
       message: `A semana mais recente (S${newest.isoWeek}/${newest.year}) ainda não foi importada.`,
+      action: importHref ? { label: "Importar agora", href: importHref } : undefined,
     });
   }
 
@@ -83,6 +103,7 @@ export function computeDataMissingAlerts({
       level: "info",
       title: "Sem veiculação",
       message: selected.noDataReason ?? "Esta semana foi marcada como sem veiculação pelo analista.",
+      action: weeksHref ? { label: "Editar status", href: weeksHref } : undefined,
     });
   }
 
@@ -117,13 +138,24 @@ export default function DataMissingBand(props: Props) {
         return (
           <div
             key={i}
-            className={`flex items-start gap-3 border rounded-md px-4 py-3 ${color} h-full`}
+            className={`flex flex-col gap-2 border rounded-md px-4 py-3 ${color} h-full`}
           >
-            <Icon className="w-4 h-4 mt-0.5 shrink-0" />
-            <div className="text-sm min-w-0">
-              <div className="font-medium">{a.title}</div>
-              <div className="opacity-90">{a.message}</div>
+            <div className="flex items-start gap-3">
+              <Icon className="w-4 h-4 mt-0.5 shrink-0" />
+              <div className="text-sm min-w-0">
+                <div className="font-medium">{a.title}</div>
+                <div className="opacity-90">{a.message}</div>
+              </div>
             </div>
+            {a.action && (
+              <Link
+                href={a.action.href}
+                className="ml-7 inline-flex items-center gap-1 text-xs font-medium underline-offset-2 hover:underline self-start"
+              >
+                {a.action.label}
+                <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
           </div>
         );
       })}
