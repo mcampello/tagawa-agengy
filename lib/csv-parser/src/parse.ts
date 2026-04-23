@@ -13,11 +13,49 @@ function parseNumberBR(value: unknown): number | null {
   if (!s || s === "-" || s === "—") return null;
   // Remove currency symbols, percentage, spaces
   s = s.replace(/[R$\s%]/g, "");
-  // BR format uses "." as thousand separator and "," as decimal
-  // If there's a comma, treat it as decimal; otherwise assume "." is decimal
-  if (s.includes(",")) {
-    s = s.replace(/\./g, "").replace(",", ".");
+
+  const hasComma = s.includes(",");
+  const hasDot = s.includes(".");
+
+  if (hasComma && hasDot) {
+    // Both separators present → rightmost wins as decimal separator.
+    // BR: "1.234,56" → 1234.56;  US: "1,234.56" → 1234.56.
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+      s = s.replace(/\./g, "").replace(",", ".");
+    } else {
+      s = s.replace(/,/g, "");
+    }
+  } else if (hasComma) {
+    // Only comma. Distinguish "1,5" (decimal) from "126,593" (thousands).
+    // Heuristic: a single comma with EXACTLY 3 digits after AND digits
+    // before is a thousands separator (common in Google Ads CSVs that
+    // mix BR decimals with US-style thousands).
+    const parts = s.split(",");
+    if (
+      parts.length === 2
+      && /^\d+$/.test(parts[0]!)
+      && /^\d{3}$/.test(parts[1]!)
+    ) {
+      s = parts.join("");
+    } else {
+      // Multiple commas (e.g. "1,234,567") → treat all as thousands.
+      // Otherwise (e.g. "1,5", "12,45") → treat comma as decimal.
+      if (parts.length > 2) s = parts.join("");
+      else s = s.replace(",", ".");
+    }
+  } else if (hasDot) {
+    // Only dot. Distinguish "9.99" (decimal) from "1.234.567" (thousands).
+    const parts = s.split(".");
+    if (
+      parts.length >= 3
+      && parts.slice(1).every((p) => /^\d{3}$/.test(p))
+      && /^\d+$/.test(parts[0]!)
+    ) {
+      s = parts.join("");
+    }
+    // Single dot: leave as-is (decimal).
   }
+
   const n = Number(s);
   return isNaN(n) ? null : n;
 }

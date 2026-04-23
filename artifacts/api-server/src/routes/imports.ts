@@ -790,14 +790,16 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
             campaignNameRaw: c.campaignNameRaw,
             status: r.status ?? null,
             spend: String(r.spend ?? 0),
-            impressions: r.impressions ?? 0,
-            clicks: r.clicks ?? 0,
+            // Integer columns: round defensively in case the parser produced
+            // a fractional value (mixed BR/US number formats in the CSV).
+            impressions: Math.round(r.impressions ?? 0),
+            clicks: Math.round(r.clicks ?? 0),
             ctr: r.ctr != null ? String(r.ctr) : null,
             cpm: r.cpm != null ? String(r.cpm) : null,
             cpc: r.cpc != null ? String(r.cpc) : null,
             conversions: String(r.conversions ?? 0),
             costPerConversion: r.costPerConversion != null ? String(r.costPerConversion) : null,
-            reach: r.reach ?? null,
+            reach: r.reach != null ? Math.round(r.reach) : null,
             budget: r.budget != null ? String(r.budget) : null,
           };
         });
