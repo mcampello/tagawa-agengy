@@ -85,9 +85,35 @@ export interface ParseOptions {
   platformHint?: Platform;
 }
 
+function maybeDecodeUtf16(raw: string): string {
+  if (!raw) return raw;
+  // Already UTF-16 BOM as code points (frontend already decoded).
+  if (raw.charCodeAt(0) === 0xfeff) return raw.slice(1);
+  // Heuristic: text was decoded as UTF-8/Latin-1 from raw UTF-16 bytes.
+  // - UTF-16 LE preserves ASCII characters interleaved with NUL bytes.
+  // - First two bytes are the BOM (0xFF 0xFE for LE, 0xFE 0xFF for BE).
+  const c0 = raw.charCodeAt(0);
+  const c1 = raw.charCodeAt(1);
+  const sample = raw.slice(0, 200);
+  const nulCount = (sample.match(/\u0000/g) || []).length;
+  const isLE = c0 === 0xff && c1 === 0xfe;
+  const isBE = c0 === 0xfe && c1 === 0xff;
+  if (!isLE && !isBE && nulCount < 20) return raw;
+  try {
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i) & 0xff;
+    const decoder = new TextDecoder(isBE ? "utf-16be" : "utf-16le");
+    let decoded = decoder.decode(bytes);
+    if (decoded.charCodeAt(0) === 0xfeff) decoded = decoded.slice(1);
+    return decoded;
+  } catch {
+    return raw;
+  }
+}
+
 export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResult {
   const warnings: string[] = [];
-  let text = rawText;
+  let text = maybeDecodeUtf16(rawText);
 
   // Strip Google preamble lines (often "Relatório...", "Datas...", "Filtros...")
   // until we hit a line with multiple commas (probable headers)
@@ -141,11 +167,20 @@ export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResu
     "encerramento dos relatórios", "encerramento dos relatorios", "reporting ends",
   ];
 
+  const nonBrlCurrencies = new Set<string>();
   for (const row of parsed.data) {
     if (!row) continue;
     const campaignNameRaw = (findColumnValue(row, aliases.campaignName, headerMap) ?? "").trim();
     if (!campaignNameRaw) continue;
     if (isAggregateRow(campaignNameRaw)) continue;
+
+    if (platform === "tiktok") {
+      const cur = findColumnValue(row, ["currency", "moeda"], headerMap);
+      if (cur != null) {
+        const c = cur.trim().toUpperCase();
+        if (c && c !== "BRL" && c !== "-") nonBrlCurrencies.add(c);
+      }
+    }
 
     const dateVal = findColumnValue(row, dateAliases, headerMap);
     if (dateVal) {
@@ -173,6 +208,12 @@ export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResu
       budget: parseNumberBR(findColumnValue(row, aliases.budget, headerMap)),
     };
     records.push(rec);
+  }
+
+  if (nonBrlCurrencies.size > 0) {
+    warnings.push(
+      `Moeda diferente de BRL detectada (${Array.from(nonBrlCurrencies).join(", ")}). Os valores foram importados como estão.`,
+    );
   }
 
   // Aggregate per-row records by campaignNameRaw if there are dates (multiple days per campaign)

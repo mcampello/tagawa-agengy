@@ -3,7 +3,16 @@ import type { Platform } from "./types";
 // Fingerprints based on header columns or known patterns
 const META_HEADERS = ["nome da campanha", "campaign name", "valor usado (brl)", "amount spent (brl)", "alcance"];
 const GOOGLE_HEADERS = ["campanha", "campaign", "custo", "cost", "impr.", "impressions"];
-const TIKTOK_HEADERS = ["campaign name", "cost (brl)", "cpc (destination)", "cpm", "ctr (%)"];
+const TIKTOK_HEADERS = [
+  "campaign name",
+  "cost (brl)",
+  "cpc (destination)",
+  "ctr (destination)",
+  "cost per result",
+  "result rate",
+  "deep funnel result",
+  "conversion rate (cvr)",
+];
 
 function normalize(s: string): string {
   return s.toLowerCase().trim().replace(/\s+/g, " ");
@@ -11,6 +20,30 @@ function normalize(s: string): string {
 
 export function detectPlatform(headers: string[], firstLines?: string[]): Platform | null {
   const h = headers.map(normalize);
+  const hasHeader = (needle: string) => h.some((x) => x === needle || x.includes(needle));
+
+  // Meta-specific markers (used to disambiguate against TikTok)
+  const metaMarker =
+    hasHeader("valor usado") || hasHeader("amount spent") || hasHeader("alcance") || hasHeader("reach");
+  // Google-specific markers (used to disambiguate against TikTok)
+  const googleMarker =
+    h.includes("impr.") || h.some((x) => x === "custo") || hasHeader("campanha");
+
+  // Strong TikTok signals — these headers do not appear in Meta/Google exports.
+  // Headers shared with Meta (e.g. `cost per result`, `results`) require a
+  // co-signal (`destination`/`result rate`/`currency`+`cost`) to win.
+  const tiktokStrong =
+    !metaMarker && !googleMarker && (
+      hasHeader("cpc (destination)")
+      || hasHeader("ctr (destination)")
+      || hasHeader("clicks (destination)")
+      || hasHeader("result rate")
+      || hasHeader("deep funnel result")
+      || hasHeader("conversion rate (cvr)")
+      || (hasHeader("currency") && hasHeader("cost"))
+    );
+
+  if (tiktokStrong) return "tiktok";
 
   // Google often has a meta-line "Relatório semanal..." before headers
   if (firstLines) {
@@ -28,9 +61,9 @@ export function detectPlatform(headers: string[], firstLines?: string[]): Platfo
   }
 
   // Heuristics
-  if (h.includes("alcance") || h.some(x => x.includes("valor usado"))) return "meta";
+  if (metaMarker) return "meta";
   if (h.includes("impr.") || h.some(x => x === "custo")) return "google";
-  if (h.some(x => x.includes("cost (brl)")) || h.some(x => x.includes("cpc (destination)"))) return "tiktok";
+  if (h.some(x => x.includes("cost (brl)"))) return "tiktok";
 
   const max = Math.max(metaScore, googleScore, tiktokScore);
   if (max === 0) return null;
@@ -72,15 +105,22 @@ export const FIELD_ALIASES: Record<Platform, Record<string, string[]>> = {
   tiktok: {
     campaignName: ["campaign name", "nome da campanha"],
     status: ["status", "campaign status"],
-    spend: ["cost (brl)", "custo (brl)", "cost"],
+    spend: ["cost (brl)", "custo (brl)", "cost", "custo"],
     impressions: ["impressions", "impressões"],
-    clicks: ["clicks (destination)", "cliques (destino)", "clicks"],
-    ctr: ["ctr (destination) (%)", "ctr (%)", "ctr (destino) (%)"],
-    cpm: ["cpm (brl)"],
-    cpc: ["cpc (destination) (brl)", "cpc (destino) (brl)", "cpc (brl)"],
-    conversions: ["conversions", "conversões", "total conversions"],
-    costPerConversion: ["cost per conversion (brl)", "custo por conversão (brl)"],
+    clicks: ["clicks (destination)", "cliques (destino)", "clicks", "cliques"],
+    ctr: ["ctr (destination) (%)", "ctr (destination)", "ctr (destino) (%)", "ctr (destino)", "ctr (%)", "ctr"],
+    cpm: ["cpm (brl)", "cpm"],
+    cpc: ["cpc (destination) (brl)", "cpc (destination)", "cpc (destino) (brl)", "cpc (destino)", "cpc (brl)", "cpc"],
+    conversions: ["conversions", "conversões", "total conversions", "results", "resultados"],
+    costPerConversion: [
+      "cost per conversion (brl)",
+      "cost per conversion",
+      "custo por conversão (brl)",
+      "custo por conversão",
+      "cost per result",
+      "custo por resultado",
+    ],
     reach: ["reach", "alcance"],
-    budget: ["budget (brl)", "orçamento (brl)"],
+    budget: ["budget (brl)", "orçamento (brl)", "budget", "orçamento"],
   },
 };

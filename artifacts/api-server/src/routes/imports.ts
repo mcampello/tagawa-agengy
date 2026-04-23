@@ -273,7 +273,10 @@ router.post("/imports/preview", async (req: Request, res: Response) => {
     return;
   }
 
-  const parsed = parseCsv(body.csvText, { platformHint: body.platform as Platform });
+  // Do not pass `platformHint` here: header/preamble auto-detection is more
+  // reliable (especially for TikTok exports without `(BRL)` suffixes) and the
+  // UI syncs its `platform` state with `parsed.platform` after preview.
+  const parsed = parseCsv(body.csvText);
 
   await db.transaction(async (tx) => ensureSystemCategory(tx, body.clientId));
 

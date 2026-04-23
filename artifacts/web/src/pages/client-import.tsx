@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, ArrowLeft, Upload, ChevronRight, ChevronDown, Tag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-const PLATFORMS: Platform[] = ["google", "meta"];
+const PLATFORMS: Platform[] = ["google", "meta", "tiktok"];
 
 function clientIsoWeekRange(year: number, week: number): { start: string; end: string } {
   const simple = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
@@ -163,8 +163,27 @@ export default function ClientImport() {
     if (!f) return;
     setCsvFileName(f.name);
     const reader = new FileReader();
-    reader.onload = () => setCsvText(String(reader.result ?? ""));
-    reader.readAsText(f);
+    reader.onload = () => {
+      const buf = reader.result as ArrayBuffer | null;
+      if (!buf) { setCsvText(""); return; }
+      const view = new Uint8Array(buf);
+      let encoding = "utf-8";
+      let offset = 0;
+      if (view.length >= 2 && view[0] === 0xff && view[1] === 0xfe) {
+        encoding = "utf-16le"; offset = 2;
+      } else if (view.length >= 2 && view[0] === 0xfe && view[1] === 0xff) {
+        encoding = "utf-16be"; offset = 2;
+      } else if (view.length >= 3 && view[0] === 0xef && view[1] === 0xbb && view[2] === 0xbf) {
+        offset = 3;
+      }
+      try {
+        const decoder = new TextDecoder(encoding, { fatal: false });
+        setCsvText(decoder.decode(view.subarray(offset)));
+      } catch {
+        setCsvText(new TextDecoder("utf-8").decode(view.subarray(offset)));
+      }
+    };
+    reader.readAsArrayBuffer(f);
   };
 
   const handlePreview = async () => {
@@ -173,6 +192,10 @@ export default function ClientImport() {
     try {
       const res = await previewImport({ clientId, platform, csvText });
       setPreview(res);
+      // Sync UI platform with the platform actually detected by the parser, so
+      // confirm uses the correct value (e.g. user kept "google" but uploaded a
+      // TikTok file detected via headers/BOM).
+      if (res.platform && res.platform !== platform) setPlatform(res.platform as Platform);
       const visibleCount = res.campaigns.filter((c) => !c.ignoredByDefault).length;
       setShowIgnored(visibleCount === 0 && res.campaigns.length > 0);
       setCampaignState(res.campaigns.map((c) => deriveInitialCampaign(c)));
@@ -331,7 +354,7 @@ export default function ClientImport() {
           </Button>
           <h1 className="h1">Importar relatório</h1>
           <p className="lead mt-1">
-            {client.name} · <span className="text-[var(--fg-3)]">{platform === "google" ? "Google Ads" : "Meta Ads"}</span>
+            {client.name} · <span className="text-[var(--fg-3)]">{platform === "google" ? "Google Ads" : platform === "tiktok" ? "TikTok Ads" : "Meta Ads"}</span>
           </p>
         </div>
         <nav className="flex items-center gap-1.5 text-sm mt-1">
@@ -363,7 +386,7 @@ export default function ClientImport() {
               <SelectTrigger className="bg-[var(--bg-2)] border-[var(--stroke-1)]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {PLATFORMS.map((p) => (
-                  <SelectItem key={p} value={p}>{p === "google" ? "Google Ads" : "Meta Ads"}</SelectItem>
+                  <SelectItem key={p} value={p}>{p === "google" ? "Google Ads" : p === "tiktok" ? "TikTok Ads" : "Meta Ads"}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
