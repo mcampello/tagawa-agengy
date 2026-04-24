@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "Tagawa Performance"
+title = "Tagawa Mídia"
 version = "1.0.0"
 id = "artifacts/web"
 router = "path"

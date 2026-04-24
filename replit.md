@@ -1,4 +1,4 @@
-# Tagawa Performance v1.0
+# Tagawa Mídia v1.0
 
 Multi-client paid media analytics web app for Meta / Google / TikTok Ads, built for the Tagawa agency (São Paulo). Analysts upload weekly CSV exports; the app parses, normalizes, tags, computes WoW deltas, fires deterministic alerts, and offers Anthropic-powered insights. Portuguese-Brazilian only.
 

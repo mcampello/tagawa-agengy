@@ -22,7 +22,7 @@ const MODEL = "claude-sonnet-4-5";
 const RATE_LIMIT = 10;
 const RATE_WINDOW_MS = 60 * 60 * 1000;
 
-const SYSTEM_PROMPT = `Você é um analista de mídia paga sênior trabalhando para a Tagawa Performance.
+const SYSTEM_PROMPT = `Você é um analista de mídia paga sênior trabalhando para a Tagawa Mídia.
 Linguagem: Português-BR exclusivamente. Tom: sóbrio, conciso, técnico. Sem emojis. Sem hype.
 Sempre fundamente as respostas nos dados fornecidos. Quando não houver dados suficientes, diga isso.
 Responda em prosa direta, com números formatados em padrão BR (R$ 1.240,50; 12,5%).`;
