@@ -226,6 +226,30 @@ export default function ClientImport() {
     setTokenCatMap((prev) => ({ ...prev, [rawValue]: { category: cat, existingTagId: null } }));
   }, []);
 
+  // Rename a "new" category in place: any other tag entries currently pointing
+  // at the same normalized name get renamed too, so users don't end up with
+  // multiple disconnected new-category entries that just happen to share a
+  // name. The active tag (`rawValue`) is always written, even when the old
+  // name was empty (i.e. the input was blank).
+  const renameNewCategory = useCallback((rawValue: string, oldName: string, newName: string) => {
+    const oldKey = normalizeProductKey(oldName);
+    setTokenCatMap((prev) => {
+      const next: TokenCatMap = { ...prev };
+      for (const [k, entry] of Object.entries(prev)) {
+        if (k === rawValue) continue;
+        if (entry.category.mode === "new" && oldKey !== "" && normalizeProductKey(entry.category.name) === oldKey) {
+          next[k] = { ...entry, category: { mode: "new", name: newName } };
+        }
+      }
+      const cur = prev[rawValue];
+      next[rawValue] = {
+        category: { mode: "new", name: newName },
+        existingTagId: cur?.existingTagId ?? null,
+      };
+      return next;
+    });
+  }, []);
+
   const buildPayload = (overwrite: boolean) => {
     if (!preview) throw new Error("Pré-visualização indisponível.");
     let isoWeek: number;
@@ -503,6 +527,7 @@ export default function ClientImport() {
             setCampaignState={setCampaignState}
             updateCampaign={updateCampaign}
             updateTokenCat={updateTokenCat}
+            renameNewCategory={renameNewCategory}
             subStep={reviewSubStep}
             setSubStep={setReviewSubStep}
             productCursor={productCursor}
@@ -697,6 +722,7 @@ interface ReviewWizardProps {
   setCampaignState: React.Dispatch<React.SetStateAction<CampaignState[]>>;
   updateCampaign: (idx: number, patch: Partial<CampaignState>) => void;
   updateTokenCat: (rawValue: string, cat: CategoryPick) => void;
+  renameNewCategory: (rawValue: string, oldName: string, newName: string) => void;
   subStep: "products" | "tags" | "summary";
   setSubStep: (s: "products" | "tags" | "summary") => void;
   productCursor: number;
@@ -713,7 +739,7 @@ interface ReviewWizardProps {
 function ReviewWizard(props: ReviewWizardProps) {
   const {
     preview, campaignState, tokenCatMap, mergedInto, setMergedInto,
-    setCampaignState, updateCampaign, updateTokenCat,
+    setCampaignState, updateCampaign, updateTokenCat, renameNewCategory,
     subStep, setSubStep, productCursor, setProductCursor,
     tokenCursor, setTokenCursor, showIgnored, setShowIgnored,
     confirming, onBack, onConfirm,
@@ -1029,6 +1055,22 @@ function ReviewWizard(props: ReviewWizardProps) {
   }
 
   // ── TAGS substep ──
+  // Unique "new" categories the user has defined for any tag in this session,
+  // deduplicated by normalized name. Each entry's `key` (the normalized name)
+  // is used as the Select option value (`n:<key>`); `name` is the canonical
+  // label to show.
+  const newCategoryOptions = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const entry of Object.values(tokenCatMap)) {
+      if (entry.category.mode !== "new") continue;
+      const name = entry.category.name.trim();
+      if (!name) continue;
+      const k = normalizeProductKey(name);
+      if (!seen.has(k)) seen.set(k, name);
+    }
+    return Array.from(seen.entries()).map(([key, name]) => ({ key, name }));
+  }, [tokenCatMap]);
+
   function renderTags() {
     if (tokens.length === 0) {
       return (
@@ -1041,7 +1083,14 @@ function ReviewWizard(props: ReviewWizardProps) {
     const entry = tokenCatMap[rawValue]!;
     const cat = entry.category;
     const recognized = entry.existingTagId !== null;
-    const catValue = cat.mode === "existing" ? `e:${cat.id}` : "__new__";
+    // If the tag is on a "new" category with a name, surface it as the
+    // selected `n:<key>` option so the trigger reflects the shared category.
+    // Otherwise (empty name or first-time creation) keep the "+ Nova" sentinel.
+    const catValue = cat.mode === "existing"
+      ? `e:${cat.id}`
+      : cat.name.trim()
+        ? `n:${normalizeProductKey(cat.name)}`
+        : "__new__";
     // Find sample campaigns containing this token
     const sampleCampaigns = preview.campaigns
       .filter((c) => c.tokens.some((t) => t.rawValue === rawValue))
@@ -1084,9 +1133,15 @@ function ReviewWizard(props: ReviewWizardProps) {
             value={catValue}
             onValueChange={(v) => {
               if (v === "__new__") {
-                updateTokenCat(rawValue, { mode: "new", name: cat.mode === "new" ? cat.name : "" });
-              } else {
+                // Reset name so "+ Nova categoria" actually starts a fresh
+                // category — otherwise typing into the input would bleed into
+                // whichever category this tag was on before.
+                updateTokenCat(rawValue, { mode: "new", name: "" });
+              } else if (v.startsWith("e:")) {
                 updateTokenCat(rawValue, { mode: "existing", id: v.slice(2) });
+              } else if (v.startsWith("n:")) {
+                const opt = newCategoryOptions.find((o) => o.key === v.slice(2));
+                if (opt) updateTokenCat(rawValue, { mode: "new", name: opt.name });
               }
             }}
           >
@@ -1100,12 +1155,17 @@ function ReviewWizard(props: ReviewWizardProps) {
                   {ec.name}{ec.isSystem ? " ★" : ""}
                 </SelectItem>
               ))}
+              {newCategoryOptions.map((o) => (
+                <SelectItem key={`n:${o.key}`} value={`n:${o.key}`}>
+                  Nova: {o.name}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           {cat.mode === "new" && (
             <Input
               value={cat.name}
-              onChange={(e) => updateTokenCat(rawValue, { mode: "new", name: e.target.value })}
+              onChange={(e) => renameNewCategory(rawValue, cat.name, e.target.value)}
               placeholder="Nome da nova categoria"
               className="h-8 text-sm bg-[var(--bg-1)] border-[var(--stroke-1)] max-w-md"
             />
