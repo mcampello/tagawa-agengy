@@ -60,6 +60,7 @@ export * from "./previewImportCampaign";
 export * from "./previewImportResponse";
 export * from "./previewProduct";
 export * from "./product";
+export * from "./reorderBody";
 export * from "./timeseriesPoint";
 export * from "./updateCampaignBody";
 export * from "./updateObjectiveBody";

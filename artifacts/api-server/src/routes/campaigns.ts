@@ -45,30 +45,46 @@ async function checkVehicle(vehicleId: string, clientId: string): Promise<Validi
   return row.isArchived ? "archived" : "ok";
 }
 
+const campaignSelectShape = {
+  id: campaignsTable.id,
+  clientId: campaignsTable.clientId,
+  productId: campaignsTable.productId,
+  objectiveId: campaignsTable.objectiveId,
+  objectiveName: objectivesTable.name,
+  objectiveColor: objectivesTable.color,
+  objectiveSortOrder: objectivesTable.sortOrder,
+  vehicleId: campaignsTable.vehicleId,
+  vehicleName: vehiclesTable.name,
+  vehicleColor: vehiclesTable.color,
+  vehicleSortOrder: vehiclesTable.sortOrder,
+  name: campaignsTable.name,
+  platform: campaignsTable.platform,
+  platformCampaignId: campaignsTable.platformCampaignId,
+  isArchived: campaignsTable.isArchived,
+  createdAt: campaignsTable.createdAt,
+} as const;
+
+async function loadCampaignWithMeta(campaignId: string) {
+  const [row] = await db
+    .select(campaignSelectShape)
+    .from(campaignsTable)
+    .innerJoin(objectivesTable, eq(objectivesTable.id, campaignsTable.objectiveId))
+    .innerJoin(vehiclesTable, eq(vehiclesTable.id, campaignsTable.vehicleId))
+    .where(eq(campaignsTable.id, campaignId));
+  return row ?? null;
+}
+
 router.get("/campaigns", async (req: Request, res: Response) => {
   const productId = req.query.productId as string;
   const owned = productId ? await getProductOwnership(req.user!.id, productId) : null;
   if (!owned) { res.status(403).json({ error: "Forbidden" }); return; }
   const rows = await db
-    .select({
-      id: campaignsTable.id,
-      clientId: campaignsTable.clientId,
-      productId: campaignsTable.productId,
-      objectiveId: campaignsTable.objectiveId,
-      objectiveName: objectivesTable.name,
-      vehicleId: campaignsTable.vehicleId,
-      vehicleName: vehiclesTable.name,
-      name: campaignsTable.name,
-      platform: campaignsTable.platform,
-      platformCampaignId: campaignsTable.platformCampaignId,
-      isArchived: campaignsTable.isArchived,
-      createdAt: campaignsTable.createdAt,
-    })
+    .select(campaignSelectShape)
     .from(campaignsTable)
     .innerJoin(objectivesTable, eq(objectivesTable.id, campaignsTable.objectiveId))
     .innerJoin(vehiclesTable, eq(vehiclesTable.id, campaignsTable.vehicleId))
     .where(eq(campaignsTable.productId, productId))
-    .orderBy(asc(campaignsTable.name));
+    .orderBy(asc(objectivesTable.sortOrder), asc(vehiclesTable.sortOrder), asc(campaignsTable.name));
   res.json(rows);
 });
 
@@ -83,7 +99,7 @@ router.post("/campaigns", async (req: Request, res: Response) => {
   if (vehCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Veículo não pertence ao cliente." }); return; }
   if (vehCheck === "archived") { res.status(400).json({ error: "BadRequest", message: "Veículo arquivado não pode ser usado em novas campanhas." }); return; }
   try {
-    const [row] = await db.insert(campaignsTable).values({
+    const [inserted] = await db.insert(campaignsTable).values({
       clientId: owned.clientId,
       productId: body.productId,
       objectiveId: body.objectiveId,
@@ -91,7 +107,8 @@ router.post("/campaigns", async (req: Request, res: Response) => {
       name: body.name,
       platform: body.platform,
       platformCampaignId: body.platformCampaignId,
-    }).returning();
+    }).returning({ id: campaignsTable.id });
+    const row = await loadCampaignWithMeta(inserted.id);
     res.json(row);
   } catch (err: unknown) {
     if (isUniqueViolation(err, "uq_campaigns_client_platform_extid")) {
@@ -135,14 +152,15 @@ router.patch("/campaigns/:id", async (req: Request, res: Response) => {
     res.status(400).json({ error: "BadRequest", message: "ID da campanha (plataforma) é obrigatório." }); return;
   }
   try {
-    const [row] = await db.update(campaignsTable).set({
+    await db.update(campaignsTable).set({
       ...(body.name !== undefined ? { name: body.name } : {}),
       ...(body.platform !== undefined ? { platform: body.platform } : {}),
       ...(body.objectiveId !== undefined ? { objectiveId: body.objectiveId } : {}),
       ...(body.vehicleId !== undefined ? { vehicleId: body.vehicleId } : {}),
       ...(body.platformCampaignId !== undefined ? { platformCampaignId: body.platformCampaignId.trim() } : {}),
       ...(body.isArchived !== undefined ? { isArchived: body.isArchived } : {}),
-    }).where(eq(campaignsTable.id, id)).returning();
+    }).where(eq(campaignsTable.id, id));
+    const row = await loadCampaignWithMeta(id);
     res.json(row);
   } catch (err: unknown) {
     if (isUniqueViolation(err, "uq_campaigns_client_platform_extid")) {

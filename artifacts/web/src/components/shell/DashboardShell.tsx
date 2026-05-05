@@ -149,25 +149,53 @@ function CampaignTree({ productId }: { productId: string }) {
     staleTime: 30_000,
   });
   const grouped = useMemo(() => {
-    const map = new Map<string, { objectiveName: string; vehicles: Map<string, { vehicleName: string; campaigns: Campaign[] }> }>();
+    type V = { id: string; name: string; color: string | null; sortOrder: number; campaigns: Campaign[] };
+    type O = { id: string; name: string; color: string | null; sortOrder: number; vehicles: Map<string, V> };
+    const map = new Map<string, O>();
     for (const c of campaigns ?? []) {
       const oKey = c.objectiveId;
-      const oName = c.objectiveName ?? "Sem objetivo";
       let g = map.get(oKey);
-      if (!g) { g = { objectiveName: oName, vehicles: new Map() }; map.set(oKey, g); }
+      if (!g) {
+        g = {
+          id: oKey,
+          name: c.objectiveName ?? "Sem objetivo",
+          color: c.objectiveColor ?? null,
+          sortOrder: c.objectiveSortOrder ?? Number.MAX_SAFE_INTEGER,
+          vehicles: new Map(),
+        };
+        map.set(oKey, g);
+      }
       const vKey = c.vehicleId;
-      const vName = c.vehicleName ?? "Sem veículo";
       let vg = g.vehicles.get(vKey);
-      if (!vg) { vg = { vehicleName: vName, campaigns: [] }; g.vehicles.set(vKey, vg); }
+      if (!vg) {
+        vg = {
+          id: vKey,
+          name: c.vehicleName ?? "Sem veículo",
+          color: c.vehicleColor ?? null,
+          sortOrder: c.vehicleSortOrder ?? Number.MAX_SAFE_INTEGER,
+          campaigns: [],
+        };
+        g.vehicles.set(vKey, vg);
+      }
       vg.campaigns.push(c);
     }
-    return Array.from(map.entries()).map(([id, g]) => ({
-      id, name: g.objectiveName,
-      vehicles: Array.from(g.vehicles.entries()).map(([vid, vg]) => ({
-        id: vid, name: vg.vehicleName,
-        campaigns: vg.campaigns.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
-      })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
-    })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    return Array.from(map.values())
+      .map((g) => ({
+        id: g.id,
+        name: g.name,
+        color: g.color,
+        sortOrder: g.sortOrder,
+        vehicles: Array.from(g.vehicles.values())
+          .map((vg) => ({
+            id: vg.id,
+            name: vg.name,
+            color: vg.color,
+            sortOrder: vg.sortOrder,
+            campaigns: vg.campaigns.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+          }))
+          .sort((a, b) => (a.sortOrder !== b.sortOrder ? a.sortOrder - b.sortOrder : a.name.localeCompare(b.name, "pt-BR"))),
+      }))
+      .sort((a, b) => (a.sortOrder !== b.sortOrder ? a.sortOrder - b.sortOrder : a.name.localeCompare(b.name, "pt-BR")));
   }, [campaigns]);
   if (!campaigns || campaigns.length === 0) return null;
   return (
@@ -185,7 +213,7 @@ function CampaignTree({ productId }: { productId: string }) {
   );
 }
 
-function ObjectiveBranch({ objective }: { objective: { id: string; name: string; vehicles: { id: string; name: string; campaigns: Campaign[] }[] } }) {
+function ObjectiveBranch({ objective }: { objective: { id: string; name: string; color: string | null; vehicles: { id: string; name: string; color: string | null; campaigns: Campaign[] }[] } }) {
   const [open, setOpen] = useState(false);
   const total = objective.vehicles.reduce((acc, v) => acc + v.campaigns.length, 0);
   return (
@@ -194,10 +222,11 @@ function ObjectiveBranch({ objective }: { objective: { id: string; name: string;
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="w-full flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--elevate-1)] text-left"
+        style={objective.color ? { borderLeft: `2px solid ${objective.color}`, paddingLeft: 6 } : undefined}
       >
         {open ? <ChevronDown className="w-3 h-3 text-[var(--fg-4)]" /> : <ChevronRight className="w-3 h-3 text-[var(--fg-4)]" />}
-        <Target className="w-3 h-3 text-[var(--fg-3)]" />
-        <span className="truncate flex-1">{objective.name}</span>
+        <Target className="w-3 h-3" style={{ color: objective.color ?? "var(--fg-3)" }} />
+        <span className="truncate flex-1" style={objective.color ? { color: objective.color } : undefined}>{objective.name}</span>
         <span className="text-[10px] tabular-nums text-[var(--fg-4)]">{total}</span>
       </button>
       {open && (
@@ -211,7 +240,7 @@ function ObjectiveBranch({ objective }: { objective: { id: string; name: string;
   );
 }
 
-function VehicleBranch({ vehicle }: { vehicle: { id: string; name: string; campaigns: Campaign[] } }) {
+function VehicleBranch({ vehicle }: { vehicle: { id: string; name: string; color: string | null; campaigns: Campaign[] } }) {
   const [open, setOpen] = useState(false);
   return (
     <li>
@@ -221,7 +250,8 @@ function VehicleBranch({ vehicle }: { vehicle: { id: string; name: string; campa
         className="w-full flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-[var(--elevate-1)] text-left"
       >
         {open ? <ChevronDown className="w-3 h-3 text-[var(--fg-4)]" /> : <ChevronRight className="w-3 h-3 text-[var(--fg-4)]" />}
-        <span className="truncate flex-1">{vehicle.name}</span>
+        {vehicle.color && <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full shrink-0" style={{ background: vehicle.color }} />}
+        <span className="truncate flex-1" style={vehicle.color ? { color: vehicle.color } : undefined}>{vehicle.name}</span>
         <span className="text-[10px] tabular-nums text-[var(--fg-4)]">{vehicle.campaigns.length}</span>
       </button>
       {open && (

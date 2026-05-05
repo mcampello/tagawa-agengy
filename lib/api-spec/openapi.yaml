@@ -239,6 +239,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/InUseError" }
+  /objectives/reorder:
+    post:
+      operationId: reorderObjectives
+      tags: [objectives]
+      description: Replace the sortOrder of every objective for a client. The body's id list determines the order (index = sortOrder).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReorderBody" }
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
 
   /vehicles:
     get:
@@ -299,6 +315,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/InUseError" }
+  /vehicles/reorder:
+    post:
+      operationId: reorderVehicles
+      tags: [vehicles]
+      description: Replace the sortOrder of every vehicle for a client. The body's id list determines the order (index = sortOrder).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReorderBody" }
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
 
   /campaigns:
     get:
@@ -609,9 +641,11 @@ components:
         clientId: { type: string }
         name: { type: string }
         isArchived: { type: boolean }
+        sortOrder: { type: integer, description: "Manual sort position; lower values render first." }
+        color: { type: [string, "null"], description: "Optional hex color (e.g. #B4161B) used by badges and tree branches." }
         createdAt: { type: string, format: date-time }
         usageCount: { type: integer, minimum: 0, description: "Number of campaigns currently referencing this objective." }
-      required: [id, clientId, name, isArchived, createdAt, usageCount]
+      required: [id, clientId, name, isArchived, sortOrder, createdAt, usageCount]
 
     CreateObjectiveBody:
       type: object
@@ -625,6 +659,7 @@ components:
       properties:
         name: { type: string, minLength: 1 }
         isArchived: { type: boolean }
+        color: { type: [string, "null"], description: "Hex color (#RRGGBB) or null to clear." }
 
     Vehicle:
       type: object
@@ -633,9 +668,11 @@ components:
         clientId: { type: string }
         name: { type: string }
         isArchived: { type: boolean }
+        sortOrder: { type: integer, description: "Manual sort position; lower values render first." }
+        color: { type: [string, "null"], description: "Optional hex color (e.g. #B4161B) used by badges and tree branches." }
         createdAt: { type: string, format: date-time }
         usageCount: { type: integer, minimum: 0, description: "Number of campaigns currently referencing this vehicle." }
-      required: [id, clientId, name, isArchived, createdAt, usageCount]
+      required: [id, clientId, name, isArchived, sortOrder, createdAt, usageCount]
 
     CreateVehicleBody:
       type: object
@@ -649,6 +686,17 @@ components:
       properties:
         name: { type: string, minLength: 1 }
         isArchived: { type: boolean }
+        color: { type: [string, "null"], description: "Hex color (#RRGGBB) or null to clear." }
+
+    ReorderBody:
+      type: object
+      description: Replace ordering for a client. `ids` must contain every owned objective/vehicle exactly once.
+      properties:
+        clientId: { type: string }
+        ids:
+          type: array
+          items: { type: string }
+      required: [clientId, ids]
 
     Campaign:
       type: object
@@ -658,14 +706,18 @@ components:
         productId: { type: string }
         objectiveId: { type: string }
         objectiveName: { type: string }
+        objectiveColor: { type: [string, "null"] }
+        objectiveSortOrder: { type: integer }
         vehicleId: { type: string }
         vehicleName: { type: string }
+        vehicleColor: { type: [string, "null"] }
+        vehicleSortOrder: { type: integer }
         name: { type: string }
         platform: { $ref: "#/components/schemas/Platform" }
         platformCampaignId: { type: string }
         isArchived: { type: boolean }
         createdAt: { type: string, format: date-time }
-      required: [id, clientId, productId, objectiveId, vehicleId, name, platform, platformCampaignId, isArchived, createdAt]
+      required: [id, clientId, productId, objectiveId, vehicleId, name, platform, platformCampaignId, isArchived, createdAt, objectiveSortOrder, vehicleSortOrder]
 
     CreateCampaignBody:
       type: object
@@ -825,8 +877,12 @@ components:
         platform: { $ref: "#/components/schemas/Platform" }
         objectiveId: { type: [string, "null"] }
         objectiveName: { type: [string, "null"] }
+        objectiveColor: { type: [string, "null"] }
+        objectiveSortOrder: { type: [integer, "null"] }
         vehicleId: { type: [string, "null"] }
         vehicleName: { type: [string, "null"] }
+        vehicleColor: { type: [string, "null"] }
+        vehicleSortOrder: { type: [integer, "null"] }
         status: { type: [string, "null"] }
         spend: { type: number }
         impressions: { type: integer }

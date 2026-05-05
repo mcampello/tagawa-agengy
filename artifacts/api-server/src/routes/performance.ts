@@ -173,8 +173,12 @@ router.get("/performance", async (req: Request, res: Response) => {
       name: campaignsTable.name,
       objectiveId: campaignsTable.objectiveId,
       objectiveName: objectivesTable.name,
+      objectiveColor: objectivesTable.color,
+      objectiveSortOrder: objectivesTable.sortOrder,
       vehicleId: campaignsTable.vehicleId,
       vehicleName: vehiclesTable.name,
+      vehicleColor: vehiclesTable.color,
+      vehicleSortOrder: vehiclesTable.sortOrder,
     })
     .from(campaignsTable)
     .innerJoin(objectivesTable, eq(objectivesTable.id, campaignsTable.objectiveId))
@@ -193,8 +197,12 @@ router.get("/performance", async (req: Request, res: Response) => {
       platform: c.platform,
       objectiveId: meta?.objectiveId ?? null,
       objectiveName: meta?.objectiveName ?? null,
+      objectiveColor: meta?.objectiveColor ?? null,
+      objectiveSortOrder: meta?.objectiveSortOrder ?? null,
       vehicleId: meta?.vehicleId ?? null,
       vehicleName: meta?.vehicleName ?? null,
+      vehicleColor: meta?.vehicleColor ?? null,
+      vehicleSortOrder: meta?.vehicleSortOrder ?? null,
       status: c.status,
       spend: c.spend, impressions: c.impressions, clicks: c.clicks,
       ctr: d.ctr, cpm: d.cpm, cpc: d.cpc,

@@ -11,6 +11,13 @@ export interface Vehicle {
   clientId: string;
   name: string;
   isArchived: boolean;
+  /** Manual sort position; lower values render first. */
+  sortOrder: number;
+  /**
+   * Optional hex color (e.g. #B4161B) used by badges and tree branches.
+   * @nullable
+   */
+  color?: string | null;
   createdAt: Date;
   /**
    * Number of campaigns currently referencing this vehicle.

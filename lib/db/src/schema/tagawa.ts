@@ -43,6 +43,8 @@ export const objectivesTable = pgTable(
     clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     isArchived: boolean("is_archived").notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    color: varchar("color", { length: 16 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -58,6 +60,8 @@ export const vehiclesTable = pgTable(
     clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     isArchived: boolean("is_archived").notNull().default(false),
+    sortOrder: integer("sort_order").notNull().default(0),
+    color: varchar("color", { length: 16 }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

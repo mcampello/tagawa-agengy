@@ -52,6 +52,7 @@ import type {
   PreviewImportBody,
   PreviewImportResponse,
   Product,
+  ReorderBody,
   UpdateCampaignBody,
   UpdateObjectiveBody,
   UpdateVehicleBody,
@@ -1396,6 +1397,89 @@ export const useDeleteObjective = <
   return useMutation(getDeleteObjectiveMutationOptions(options));
 };
 
+/**
+ * Replace the sortOrder of every objective for a client. The body's id list determines the order (index = sortOrder).
+ */
+export const getReorderObjectivesUrl = () => {
+  return `/api/objectives/reorder`;
+};
+
+export const reorderObjectives = async (
+  reorderBody: ReorderBody,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getReorderObjectivesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(reorderBody),
+  });
+};
+
+export const getReorderObjectivesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderObjectives>>,
+    TError,
+    { data: BodyType<ReorderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reorderObjectives>>,
+  TError,
+  { data: BodyType<ReorderBody> },
+  TContext
+> => {
+  const mutationKey = ["reorderObjectives"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reorderObjectives>>,
+    { data: BodyType<ReorderBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return reorderObjectives(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReorderObjectivesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reorderObjectives>>
+>;
+export type ReorderObjectivesMutationBody = BodyType<ReorderBody>;
+export type ReorderObjectivesMutationError = ErrorType<unknown>;
+
+export const useReorderObjectives = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderObjectives>>,
+    TError,
+    { data: BodyType<ReorderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reorderObjectives>>,
+  TError,
+  { data: BodyType<ReorderBody> },
+  TContext
+> => {
+  return useMutation(getReorderObjectivesMutationOptions(options));
+};
+
 export const getListVehiclesUrl = (params: ListVehiclesParams) => {
   const normalizedParams = new URLSearchParams();
 
@@ -1720,6 +1804,89 @@ export const useDeleteVehicle = <
   TContext
 > => {
   return useMutation(getDeleteVehicleMutationOptions(options));
+};
+
+/**
+ * Replace the sortOrder of every vehicle for a client. The body's id list determines the order (index = sortOrder).
+ */
+export const getReorderVehiclesUrl = () => {
+  return `/api/vehicles/reorder`;
+};
+
+export const reorderVehicles = async (
+  reorderBody: ReorderBody,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getReorderVehiclesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(reorderBody),
+  });
+};
+
+export const getReorderVehiclesMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderVehicles>>,
+    TError,
+    { data: BodyType<ReorderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reorderVehicles>>,
+  TError,
+  { data: BodyType<ReorderBody> },
+  TContext
+> => {
+  const mutationKey = ["reorderVehicles"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reorderVehicles>>,
+    { data: BodyType<ReorderBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return reorderVehicles(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReorderVehiclesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reorderVehicles>>
+>;
+export type ReorderVehiclesMutationBody = BodyType<ReorderBody>;
+export type ReorderVehiclesMutationError = ErrorType<unknown>;
+
+export const useReorderVehicles = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reorderVehicles>>,
+    TError,
+    { data: BodyType<ReorderBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reorderVehicles>>,
+  TError,
+  { data: BodyType<ReorderBody> },
+  TContext
+> => {
+  return useMutation(getReorderVehiclesMutationOptions(options));
 };
 
 export const getListCampaignsUrl = (params: ListCampaignsParams) => {

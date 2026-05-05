@@ -74,6 +74,13 @@ export interface Objective {
   clientId: string;
   name: string;
   isArchived: boolean;
+  /** Manual sort position; lower values render first. */
+  sortOrder: number;
+  /**
+   * Optional hex color (e.g. #B4161B) used by badges and tree branches.
+   * @nullable
+   */
+  color?: string | null;
   createdAt: string;
   /**
    * Number of campaigns currently referencing this objective.
@@ -92,6 +99,11 @@ export interface UpdateObjectiveBody {
   /** @minLength 1 */
   name?: string;
   isArchived?: boolean;
+  /**
+   * Hex color (#RRGGBB) or null to clear.
+   * @nullable
+   */
+  color?: string | null;
 }
 
 export interface Vehicle {
@@ -99,6 +111,13 @@ export interface Vehicle {
   clientId: string;
   name: string;
   isArchived: boolean;
+  /** Manual sort position; lower values render first. */
+  sortOrder: number;
+  /**
+   * Optional hex color (e.g. #B4161B) used by badges and tree branches.
+   * @nullable
+   */
+  color?: string | null;
   createdAt: string;
   /**
    * Number of campaigns currently referencing this vehicle.
@@ -117,6 +136,19 @@ export interface UpdateVehicleBody {
   /** @minLength 1 */
   name?: string;
   isArchived?: boolean;
+  /**
+   * Hex color (#RRGGBB) or null to clear.
+   * @nullable
+   */
+  color?: string | null;
+}
+
+/**
+ * Replace ordering for a client. `ids` must contain every owned objective/vehicle exactly once.
+ */
+export interface ReorderBody {
+  clientId: string;
+  ids: string[];
 }
 
 export interface Campaign {
@@ -125,8 +157,14 @@ export interface Campaign {
   productId: string;
   objectiveId: string;
   objectiveName?: string;
+  /** @nullable */
+  objectiveColor?: string | null;
+  objectiveSortOrder: number;
   vehicleId: string;
   vehicleName?: string;
+  /** @nullable */
+  vehicleColor?: string | null;
+  vehicleSortOrder: number;
   name: string;
   platform: Platform;
   platformCampaignId: string;
@@ -297,9 +335,17 @@ export interface CampaignRow {
   /** @nullable */
   objectiveName?: string | null;
   /** @nullable */
+  objectiveColor?: string | null;
+  /** @nullable */
+  objectiveSortOrder?: number | null;
+  /** @nullable */
   vehicleId?: string | null;
   /** @nullable */
   vehicleName?: string | null;
+  /** @nullable */
+  vehicleColor?: string | null;
+  /** @nullable */
+  vehicleSortOrder?: number | null;
   /** @nullable */
   status?: string | null;
   spend: number;

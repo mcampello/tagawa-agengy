@@ -143,37 +143,54 @@ export default function CampaignsTable({ data }: Props) {
     return arr;
   }, [filtered, sortKey, sortDir]);
 
-  // Build the Objetivo → Veículo → Campanha tree.
+  // Build the Objetivo → Veículo → Campanha tree, ordered by the manual
+  // sortOrder configured on the Configurações page (lowest first), with
+  // unmapped buckets pinned to the bottom.
   const grouped = useMemo(() => {
-    const objMap = new Map<string, Map<string, CampaignRow[]>>();
+    type VehBucket = { vehicleName: string; vehicleColor: string | null; vehicleSortOrder: number; rows: CampaignRow[] };
+    type ObjBucket = { objectiveName: string; objectiveColor: string | null; objectiveSortOrder: number; vehicles: Map<string, VehBucket> };
+    const objMap = new Map<string, ObjBucket>();
+    const UNRANKED = Number.MAX_SAFE_INTEGER;
     for (const c of sorted) {
       const oKey = c.objectiveName ?? UNGROUPED_OBJECTIVE;
       const vKey = c.vehicleName ?? UNGROUPED_VEHICLE;
-      let vehicleMap = objMap.get(oKey);
-      if (!vehicleMap) { vehicleMap = new Map(); objMap.set(oKey, vehicleMap); }
-      const list = vehicleMap.get(vKey) ?? [];
-      list.push(c);
-      vehicleMap.set(vKey, list);
+      let bucket = objMap.get(oKey);
+      if (!bucket) {
+        bucket = {
+          objectiveName: oKey,
+          objectiveColor: c.objectiveName ? c.objectiveColor ?? null : null,
+          objectiveSortOrder: c.objectiveName ? c.objectiveSortOrder ?? UNRANKED : UNRANKED,
+          vehicles: new Map(),
+        };
+        objMap.set(oKey, bucket);
+      }
+      let veh = bucket.vehicles.get(vKey);
+      if (!veh) {
+        veh = {
+          vehicleName: vKey,
+          vehicleColor: c.vehicleName ? c.vehicleColor ?? null : null,
+          vehicleSortOrder: c.vehicleName ? c.vehicleSortOrder ?? UNRANKED : UNRANKED,
+          rows: [],
+        };
+        bucket.vehicles.set(vKey, veh);
+      }
+      veh.rows.push(c);
     }
-    const objNames = Array.from(objMap.keys()).sort((a, b) => {
-      if (a === UNGROUPED_OBJECTIVE) return 1;
-      if (b === UNGROUPED_OBJECTIVE) return -1;
-      return a.localeCompare(b);
+    const objs = Array.from(objMap.values()).sort((a, b) => {
+      if (a.objectiveSortOrder !== b.objectiveSortOrder) return a.objectiveSortOrder - b.objectiveSortOrder;
+      return a.objectiveName.localeCompare(b.objectiveName, "pt-BR");
     });
-    return objNames.map((objName) => {
-      const vehicleMap = objMap.get(objName)!;
-      const vehicleNames = Array.from(vehicleMap.keys()).sort((a, b) => {
-        if (a === UNGROUPED_VEHICLE) return 1;
-        if (b === UNGROUPED_VEHICLE) return -1;
-        return a.localeCompare(b);
+    return objs.map((o) => {
+      const vehicles = Array.from(o.vehicles.values()).sort((a, b) => {
+        if (a.vehicleSortOrder !== b.vehicleSortOrder) return a.vehicleSortOrder - b.vehicleSortOrder;
+        return a.vehicleName.localeCompare(b.vehicleName, "pt-BR");
       });
       const allRowsInObj: CampaignRow[] = [];
-      const vehicles = vehicleNames.map((vehName) => {
-        const rows = vehicleMap.get(vehName)!;
-        allRowsInObj.push(...rows);
-        return { vehicleName: vehName, rows, agg: aggregate(rows) };
+      const vehicleGroups = vehicles.map((v) => {
+        allRowsInObj.push(...v.rows);
+        return { vehicleName: v.vehicleName, vehicleColor: v.vehicleColor, rows: v.rows, agg: aggregate(v.rows) };
       });
-      return { objectiveName: objName, vehicles, agg: aggregate(allRowsInObj) };
+      return { objectiveName: o.objectiveName, objectiveColor: o.objectiveColor, vehicles: vehicleGroups, agg: aggregate(allRowsInObj) };
     });
   }, [sorted]);
 
@@ -322,24 +339,38 @@ export default function CampaignsTable({ data }: Props) {
               sorted.map((c, idx) => renderCampaignRow(c, idx, visibleCols))
             ) : (
               grouped.flatMap((objGroup) => [
-                <TableRow key={`obj:${objGroup.objectiveName}`} className="bg-[var(--tg-red-wash)] hover:bg-[var(--tg-red-wash)] border-[var(--stroke-1)]">
+                <TableRow
+                  key={`obj:${objGroup.objectiveName}`}
+                  className="border-[var(--stroke-1)] hover:bg-[var(--tg-red-wash)]"
+                  style={{
+                    background: objGroup.objectiveColor ? `${objGroup.objectiveColor}1a` : "var(--tg-red-wash)",
+                    boxShadow: `inset 4px 0 0 0 ${objGroup.objectiveColor ?? "var(--tg-red)"}`,
+                  }}
+                >
                   <TableCell colSpan={visibleColCount} className="py-2 align-middle">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Layers className="w-3.5 h-3.5 text-[var(--tg-red-deep)]" />
-                      <span className="eyebrow text-[10px] text-[var(--tg-red-deep)] font-semibold">Objetivo</span>
-                      <span className="font-serif text-sm font-medium text-[var(--tg-red-deep)]">{objGroup.objectiveName}</span>
-                      <span className="text-[10px] text-[var(--tg-red-deep)] ml-auto tabular-nums">
+                      <Layers className="w-3.5 h-3.5" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }} />
+                      <span className="eyebrow text-[10px] font-semibold" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>Objetivo</span>
+                      <span className="font-serif text-sm font-medium" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>{objGroup.objectiveName}</span>
+                      <span className="text-[10px] ml-auto tabular-nums" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>
                         {formatCurrency(objGroup.agg.spend)} · {formatNumber(objGroup.agg.conversions, 0)} conv.
                       </span>
                     </div>
                   </TableCell>
                 </TableRow>,
                 ...objGroup.vehicles.flatMap((vehGroup) => [
-                  <TableRow key={`obj:${objGroup.objectiveName}|veh:${vehGroup.vehicleName}`} className="bg-[var(--bg-1)] hover:bg-[var(--bg-1)] border-[var(--stroke-1)]">
+                  <TableRow
+                    key={`obj:${objGroup.objectiveName}|veh:${vehGroup.vehicleName}`}
+                    className="border-[var(--stroke-1)] hover:bg-[var(--bg-1)]"
+                    style={{
+                      background: vehGroup.vehicleColor ? `${vehGroup.vehicleColor}10` : "var(--bg-1)",
+                      boxShadow: vehGroup.vehicleColor ? `inset 4px 0 0 0 ${vehGroup.vehicleColor}` : undefined,
+                    }}
+                  >
                     <TableCell colSpan={visibleColCount} className="py-1.5 align-middle">
                       <div className="flex items-center gap-2 pl-5">
-                        <span className="eyebrow text-[10px] text-[var(--fg-3)]">Veículo</span>
-                        <span className="text-xs font-medium text-[var(--fg-2)]">{vehGroup.vehicleName}</span>
+                        <span className="eyebrow text-[10px]" style={{ color: vehGroup.vehicleColor ?? "var(--fg-3)" }}>Veículo</span>
+                        <span className="text-xs font-medium" style={{ color: vehGroup.vehicleColor ?? "var(--fg-2)" }}>{vehGroup.vehicleName}</span>
                         <span className="text-[10px] text-[var(--fg-3)] ml-auto tabular-nums">
                           {formatCurrency(vehGroup.agg.spend)} · {formatNumber(vehGroup.agg.conversions, 0)} conv.
                         </span>
@@ -368,10 +399,28 @@ function renderCampaignRow(c: CampaignRow, idx: number, visibleCols: Set<SortKey
               <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-medium text-[var(--fg-2)] capitalize">{c.platform}</Badge>
               {c.status && <span className="text-[10px] text-[var(--fg-3)] capitalize">{c.status}</span>}
               {c.objectiveName && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-medium whitespace-nowrap">{c.objectiveName}</span>
+                <span
+                  className="text-[10px] px-1.5 py-0.5 rounded font-medium whitespace-nowrap border"
+                  style={
+                    c.objectiveColor
+                      ? { background: `${c.objectiveColor}1f`, color: c.objectiveColor, borderColor: `${c.objectiveColor}55` }
+                      : { background: "var(--tg-red-wash)", color: "var(--tg-red-deep)", borderColor: "transparent" }
+                  }
+                >
+                  {c.objectiveName}
+                </span>
               )}
               {c.vehicleName && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-1)] border border-[var(--stroke-2)] text-[var(--fg-2)] font-medium whitespace-nowrap">{c.vehicleName}</span>
+                <span
+                  className="text-[10px] px-1.5 py-0.5 rounded font-medium whitespace-nowrap border"
+                  style={
+                    c.vehicleColor
+                      ? { background: `${c.vehicleColor}14`, color: c.vehicleColor, borderColor: `${c.vehicleColor}55` }
+                      : { background: "var(--bg-1)", color: "var(--fg-2)", borderColor: "var(--stroke-2)" }
+                  }
+                >
+                  {c.vehicleName}
+                </span>
               )}
             </div>
           </div>

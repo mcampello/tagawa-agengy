@@ -16,9 +16,17 @@ export interface CampaignRow {
   /** @nullable */
   objectiveName?: string | null;
   /** @nullable */
+  objectiveColor?: string | null;
+  /** @nullable */
+  objectiveSortOrder?: number | null;
+  /** @nullable */
   vehicleId?: string | null;
   /** @nullable */
   vehicleName?: string | null;
+  /** @nullable */
+  vehicleColor?: string | null;
+  /** @nullable */
+  vehicleSortOrder?: number | null;
   /** @nullable */
   status?: string | null;
   spend: number;

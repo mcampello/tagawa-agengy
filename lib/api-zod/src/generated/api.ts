@@ -162,6 +162,15 @@ export const ListObjectivesResponseItem = zod.object({
   clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
+  sortOrder: zod
+    .number()
+    .describe("Manual sort position; lower values render first."),
+  color: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+    ),
   createdAt: zod.coerce.date(),
   usageCount: zod
     .number()
@@ -182,6 +191,15 @@ export const CreateObjectiveResponse = zod.object({
   clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
+  sortOrder: zod
+    .number()
+    .describe("Manual sort position; lower values render first."),
+  color: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+    ),
   createdAt: zod.coerce.date(),
   usageCount: zod
     .number()
@@ -196,6 +214,10 @@ export const UpdateObjectiveParams = zod.object({
 export const UpdateObjectiveBody = zod.object({
   name: zod.string().min(1).optional(),
   isArchived: zod.boolean().optional(),
+  color: zod
+    .string()
+    .nullish()
+    .describe("Hex color (#RRGGBB) or null to clear."),
 });
 
 export const updateObjectiveResponseUsageCountMin = 0;
@@ -205,6 +227,15 @@ export const UpdateObjectiveResponse = zod.object({
   clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
+  sortOrder: zod
+    .number()
+    .describe("Manual sort position; lower values render first."),
+  color: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+    ),
   createdAt: zod.coerce.date(),
   usageCount: zod
     .number()
@@ -220,6 +251,22 @@ export const DeleteObjectiveResponse = zod.object({
   ok: zod.boolean(),
 });
 
+/**
+ * Replace the sortOrder of every objective for a client. The body's id list determines the order (index = sortOrder).
+ */
+export const ReorderObjectivesBody = zod
+  .object({
+    clientId: zod.string(),
+    ids: zod.array(zod.string()),
+  })
+  .describe(
+    "Replace ordering for a client. `ids` must contain every owned objective\/vehicle exactly once.",
+  );
+
+export const ReorderObjectivesResponse = zod.object({
+  ok: zod.boolean(),
+});
+
 export const ListVehiclesQueryParams = zod.object({
   clientId: zod.coerce.string(),
 });
@@ -231,6 +278,15 @@ export const ListVehiclesResponseItem = zod.object({
   clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
+  sortOrder: zod
+    .number()
+    .describe("Manual sort position; lower values render first."),
+  color: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+    ),
   createdAt: zod.coerce.date(),
   usageCount: zod
     .number()
@@ -251,6 +307,15 @@ export const CreateVehicleResponse = zod.object({
   clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
+  sortOrder: zod
+    .number()
+    .describe("Manual sort position; lower values render first."),
+  color: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+    ),
   createdAt: zod.coerce.date(),
   usageCount: zod
     .number()
@@ -265,6 +330,10 @@ export const UpdateVehicleParams = zod.object({
 export const UpdateVehicleBody = zod.object({
   name: zod.string().min(1).optional(),
   isArchived: zod.boolean().optional(),
+  color: zod
+    .string()
+    .nullish()
+    .describe("Hex color (#RRGGBB) or null to clear."),
 });
 
 export const updateVehicleResponseUsageCountMin = 0;
@@ -274,6 +343,15 @@ export const UpdateVehicleResponse = zod.object({
   clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
+  sortOrder: zod
+    .number()
+    .describe("Manual sort position; lower values render first."),
+  color: zod
+    .string()
+    .nullish()
+    .describe(
+      "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+    ),
   createdAt: zod.coerce.date(),
   usageCount: zod
     .number()
@@ -289,6 +367,22 @@ export const DeleteVehicleResponse = zod.object({
   ok: zod.boolean(),
 });
 
+/**
+ * Replace the sortOrder of every vehicle for a client. The body's id list determines the order (index = sortOrder).
+ */
+export const ReorderVehiclesBody = zod
+  .object({
+    clientId: zod.string(),
+    ids: zod.array(zod.string()),
+  })
+  .describe(
+    "Replace ordering for a client. `ids` must contain every owned objective\/vehicle exactly once.",
+  );
+
+export const ReorderVehiclesResponse = zod.object({
+  ok: zod.boolean(),
+});
+
 export const ListCampaignsQueryParams = zod.object({
   productId: zod.coerce.string(),
 });
@@ -299,8 +393,12 @@ export const ListCampaignsResponseItem = zod.object({
   productId: zod.string(),
   objectiveId: zod.string(),
   objectiveName: zod.string().optional(),
+  objectiveColor: zod.string().nullish(),
+  objectiveSortOrder: zod.number(),
   vehicleId: zod.string(),
   vehicleName: zod.string().optional(),
+  vehicleColor: zod.string().nullish(),
+  vehicleSortOrder: zod.number(),
   name: zod.string(),
   platform: zod.enum(["meta", "google", "tiktok"]),
   platformCampaignId: zod.string(),
@@ -324,8 +422,12 @@ export const CreateCampaignResponse = zod.object({
   productId: zod.string(),
   objectiveId: zod.string(),
   objectiveName: zod.string().optional(),
+  objectiveColor: zod.string().nullish(),
+  objectiveSortOrder: zod.number(),
   vehicleId: zod.string(),
   vehicleName: zod.string().optional(),
+  vehicleColor: zod.string().nullish(),
+  vehicleSortOrder: zod.number(),
   name: zod.string(),
   platform: zod.enum(["meta", "google", "tiktok"]),
   platformCampaignId: zod.string(),
@@ -352,8 +454,12 @@ export const UpdateCampaignResponse = zod.object({
   productId: zod.string(),
   objectiveId: zod.string(),
   objectiveName: zod.string().optional(),
+  objectiveColor: zod.string().nullish(),
+  objectiveSortOrder: zod.number(),
   vehicleId: zod.string(),
   vehicleName: zod.string().optional(),
+  vehicleColor: zod.string().nullish(),
+  vehicleSortOrder: zod.number(),
   name: zod.string(),
   platform: zod.enum(["meta", "google", "tiktok"]),
   platformCampaignId: zod.string(),
@@ -505,8 +611,12 @@ export const GetPerformanceResponse = zod.object({
       platform: zod.enum(["meta", "google", "tiktok"]),
       objectiveId: zod.string().nullish(),
       objectiveName: zod.string().nullish(),
+      objectiveColor: zod.string().nullish(),
+      objectiveSortOrder: zod.number().nullish(),
       vehicleId: zod.string().nullish(),
       vehicleName: zod.string().nullish(),
+      vehicleColor: zod.string().nullish(),
+      vehicleSortOrder: zod.number().nullish(),
       status: zod.string().nullish(),
       spend: zod.number(),
       impressions: zod.number(),
@@ -677,6 +787,15 @@ export const PreviewImportResponse = zod.object({
       clientId: zod.string(),
       name: zod.string(),
       isArchived: zod.boolean(),
+      sortOrder: zod
+        .number()
+        .describe("Manual sort position; lower values render first."),
+      color: zod
+        .string()
+        .nullish()
+        .describe(
+          "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+        ),
       createdAt: zod.coerce.date(),
       usageCount: zod
         .number()
@@ -690,6 +809,15 @@ export const PreviewImportResponse = zod.object({
       clientId: zod.string(),
       name: zod.string(),
       isArchived: zod.boolean(),
+      sortOrder: zod
+        .number()
+        .describe("Manual sort position; lower values render first."),
+      color: zod
+        .string()
+        .nullish()
+        .describe(
+          "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+        ),
       createdAt: zod.coerce.date(),
       usageCount: zod
         .number()

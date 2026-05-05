@@ -10,4 +10,9 @@ export interface UpdateObjectiveBody {
   /** @minLength 1 */
   name?: string;
   isArchived?: boolean;
+  /**
+   * Hex color (#RRGGBB) or null to clear.
+   * @nullable
+   */
+  color?: string | null;
 }

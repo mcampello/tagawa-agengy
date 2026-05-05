@@ -13,8 +13,14 @@ export interface Campaign {
   productId: string;
   objectiveId: string;
   objectiveName?: string;
+  /** @nullable */
+  objectiveColor?: string | null;
+  objectiveSortOrder: number;
   vehicleId: string;
   vehicleName?: string;
+  /** @nullable */
+  vehicleColor?: string | null;
+  vehicleSortOrder: number;
   name: string;
   platform: Platform;
   platformCampaignId: string;
