@@ -1,6 +1,7 @@
 export type Platform = "meta" | "google" | "tiktok";
 
 export interface ParsedRecord {
+  platformCampaignId: string | null;
   campaignNameRaw: string;
   status: string | null;
   spend: number;

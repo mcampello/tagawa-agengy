@@ -1,6 +1,6 @@
 # Tagawa Mídia v1.0
 
-Multi-client paid media analytics web app for Meta / Google / TikTok Ads, built for the Tagawa agency (São Paulo). Analysts upload weekly CSV exports; the app parses, normalizes, tags, computes WoW deltas, fires deterministic alerts, and offers Anthropic-powered insights. Portuguese-Brazilian only.
+Multi-client paid media analytics web app for Meta / Google / TikTok Ads, built for the Tagawa agency (São Paulo). Analysts upload weekly CSV exports; the app parses, normalizes, computes WoW deltas, fires deterministic alerts, and offers Anthropic-powered insights. Portuguese-Brazilian only.
 
 ## Architecture
 
@@ -10,22 +10,28 @@ Multi-client paid media analytics web app for Meta / Google / TikTok Ads, built 
 - Shared libraries:
   - `lib/api-spec` — single OpenAPI spec; orval generates the typed React-Query client (`lib/api-client-react`) and zod schemas (`lib/api-zod`) for the backend.
   - `lib/db` — Drizzle schema + neon-serverless client.
-  - `lib/csv-parser` — Platform fingerprinting, Google preamble stripping, BR number/date parsing, ISO-week mapping, campaign-name token tagger.
+  - `lib/csv-parser` — Platform fingerprinting, Google preamble stripping, BR number/date parsing, ISO-week mapping, **platform-native campaign ID extraction**.
   - `lib/replit-auth-web` — `useAuth()` hook for the SPA.
   - `lib/integrations-anthropic-ai` — Replit AI proxy → Anthropic (Sonnet 4.5).
 
 ## Domain model (Drizzle, all under `lib/db/src/schema/tagawa.ts`)
-clients → products → (campaigns, weeks, imports) → records ; campaign_mappings ; tags / campaign_tags ; alerts.
+clients → (objectives, vehicles, products, campaigns) ; products → (campaigns, weeks, imports) ; campaigns → (clientId, productId, objective, vehicle, platformCampaignId, isArchived) ; records → (week, campaign?) ; alerts.
+
+The `campaigns` table is uniquely indexed on `(clientId, platform, platformCampaignId)` — the native ID lives at the *client* level so the same product can be re-pointed under another campaign without losing its imports. Campaigns are soft-archived via `isArchived` (PATCH `/campaigns/:id { isArchived: true }`); imports.preview ignores archived rows when matching CSV IDs. Records `campaignId` is `ON DELETE SET NULL` so historical imports survive campaign edits.
+
+## Hierarchy & taxonomy
+**Cliente → Produto → Objetivo → Veículo → Campanha** is the explicit, manually-curated structure. There is **no tag inference**. Each client has its own list of objectives (e.g. *Geração de leads*, *Awareness*) and vehicles (e.g. *Google Search*, *Meta*, *YouTube*) managed at `/clientes/:id/configuracoes`. Every campaign carries `platformCampaignId` (the native Meta/Google/TikTok ID) so CSV rows are matched 1:1 by ID rather than by fuzzy name parsing.
 
 ## Backend
 - Replit Auth-protected REST under `/api/*` (cookieParser + authMiddleware + CORS credentials).
-- Routes: clients, products, campaigns, weeks (with status updates), imports (transactional with overwrite + bindings + mapping memory), performance (KPIs with WoW skipping `sem_veiculacao`, platform breakdown, timeseries, campaign rows with tags), alerts (GET/POST = replace), insights (auto + chat with 10/hr per-user rate limit), overview.
+- Routes: clients, products, **objectives** (per-client CRUD; 409 on delete-in-use), **vehicles** (idem), campaigns (require objectiveId + vehicleId + platformCampaignId), weeks (with status updates), imports (transactional preview + confirm with overwrite + per-binding existing-campaign-or-new-campaign resolution; matches incoming rows by platformCampaignId), performance (KPIs with WoW skipping `sem_veiculacao`, platform breakdown, timeseries, campaign rows joined with objective + vehicle names), alerts (GET/POST = replace), insights (auto + chat with 10/hr per-user rate limit), overview.
 - Insights call `claude-sonnet-4-5` with a sóbrio pt-BR system prompt; auto returns parsed JSON insights, chat returns plain text.
 
 ## Frontend
-- Routes: `/login`, `/` (overview), `/clientes`, `/clientes/:clientId/produtos`, `/produtos/:productId` (dashboard), `/produtos/:productId/importar` (3-step wizard), `/produtos/:productId/semanas`.
+- Routes: `/login`, `/` (overview), `/clientes`, `/clientes/:id/produtos`, **`/clientes/:id/configuracoes`** (objectives + vehicles CRUD), `/clientes/:id/importar` (3-step wizard), `/produtos/:id` (dashboard), `/produtos/:id/semanas`, `/produtos/:id/campanhas`.
+- Sidebar tree: Cliente → (Objetivos & Veículos link) → Produto → (last weeks + Hierarquia branch with Objetivo → Veículo → Campanha).
+- 3-step CSV import: upload → review (auto-linked rows by platformCampaignId vs. manual binding pickers for product+objective+vehicle+name) → confirm; 409 conflict triggers an overwrite confirmation step.
 - Client-side deterministic alerts in `src/lib/alerts.ts`, persisted via `usePersistAlerts`.
-- 3-step CSV import: parse with `@workspace/csv-parser` → confirm metadata + bind campaigns → submit; 409 conflict triggers an overwrite confirmation dialog.
 
 ## Tagawa Design System (LOCKED)
 - Palette: sumi-red `#B4161B`, washi cream `#F4EBDD`, ink `#1A1512` (with tokenized variants in `artifacts/web/src/styles/colors_and_type.css`). Platform native colors (#0866FF / #4285F4 / #EE1D52) only inside platform pill badges.
@@ -38,6 +44,7 @@ clients → products → (campaigns, weeks, imports) → records ; campaign_mapp
 - `lib/api-zod/src/index.ts` re-exports zod schemas via `export *` and explicitly aliases generated types to avoid name collisions.
 - CSS `@import url(...)` for Google Fonts must be at the top of `index.css` (CSS-spec ordering).
 - Vite dev server reads `PORT` from env. Web artifact runs on local port 22333.
+- Post-merge script (`scripts/wipe-and-seed.mjs`) installs deps, runs `db push`, then on first run TRUNCATEs campaigns/products/imports/weeks/records/alerts (preserving clients + users) and seeds default Objetivos (`Geração de leads`, `Awareness`) and Veículos (`Google Search`, `Meta`, `YouTube`) per existing client.
 
 ## Workflows
 - `artifacts/api-server: API Server` — `pnpm --filter @workspace/api-server run dev` (port 8080).

@@ -10,10 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, SlidersHorizontal, Tag } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, SlidersHorizontal, Layers, List } from "lucide-react";
 
 type SortKey = "campaignName" | "spend" | "conversions" | "cpa" | "ctr" | "cpc" | "cpm";
 type SortDir = "asc" | "desc";
+type ViewMode = "flat" | "grouped";
 
 const SORT_ACCESSOR: Record<SortKey, (c: CampaignRow) => number | string> = {
   campaignName: (c) => c.campaignName.toLowerCase(),
@@ -37,12 +38,14 @@ function csvEscape(value: string | number | null | undefined): string {
 }
 
 function downloadCsv(rows: CampaignRow[]) {
-  const header = ["Campanha", "Plataforma", "Status", "Investimento", "Impressões", "Cliques", "CTR%", "CPC", "CPM", "Conversões", "CPA"];
+  const header = ["Campanha", "Plataforma", "Objetivo", "Veículo", "Status", "Investimento", "Impressões", "Cliques", "CTR%", "CPC", "CPM", "Conversões", "CPA"];
   const lines = [header.join(";")];
   for (const c of rows) {
     lines.push([
       csvEscape(c.campaignName),
       csvEscape(c.platform),
+      csvEscape(c.objectiveName ?? ""),
+      csvEscape(c.vehicleName ?? ""),
       csvEscape(c.status ?? ""),
       csvEscape(c.spend.toFixed(2).replace(".", ",")),
       csvEscape(c.impressions),
@@ -59,9 +62,7 @@ function downloadCsv(rows: CampaignRow[]) {
   const a = document.createElement("a");
   a.href = url;
   a.download = `campanhas-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
@@ -75,24 +76,41 @@ const ALL_COLUMNS: { key: SortKey; label: string; numeric: boolean }[] = [
   { key: "cpm", label: "CPM", numeric: true },
 ];
 
+const UNGROUPED_OBJECTIVE = "— Sem objetivo";
+const UNGROUPED_VEHICLE = "— Sem veículo";
+
+function aggregate(rows: CampaignRow[]) {
+  let spend = 0, impressions = 0, clicks = 0, conversions = 0;
+  for (const r of rows) {
+    spend += r.spend;
+    impressions += r.impressions;
+    clicks += r.clicks;
+    conversions += r.conversions;
+  }
+  const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+  const cpc = clicks > 0 ? spend / clicks : 0;
+  const cpm = impressions > 0 ? (spend / impressions) * 1000 : 0;
+  const cpa = conversions > 0 ? spend / conversions : null;
+  return { spend, impressions, clicks, conversions, ctr, cpc, cpm, cpa };
+}
+
 export default function CampaignsTable({ data }: Props) {
   const [filter, setFilter] = useState("");
   const [platform, setPlatform] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [objectiveFilter, setObjectiveFilter] = useState<string>("all");
+  const [vehicleFilter, setVehicleFilter] = useState<string>("all");
   const [minSpend, setMinSpend] = useState<string>("");
   const [maxSpend, setMaxSpend] = useState<string>("");
-  const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [visibleCols, setVisibleCols] = useState<Set<SortKey>>(new Set(ALL_COLUMNS.map((c) => c.key)));
   const [sortKey, setSortKey] = useState<SortKey>("spend");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [viewMode, setViewMode] = useState<ViewMode>("grouped");
 
   const platforms = useMemo(() => Array.from(new Set(data.map((c) => c.platform))), [data]);
   const statuses = useMemo(() => Array.from(new Set(data.map((c) => (c.status ?? "").trim()).filter(Boolean))), [data]);
-  const allTags = useMemo(() => {
-    const set = new Set<string>();
-    for (const c of data) for (const t of c.tags ?? []) set.add(t.value);
-    return Array.from(set).sort();
-  }, [data]);
+  const objectives = useMemo(() => Array.from(new Set(data.map((c) => c.objectiveName ?? "").filter(Boolean))).sort(), [data]);
+  const vehicles = useMemo(() => Array.from(new Set(data.map((c) => c.vehicleName ?? "").filter(Boolean))).sort(), [data]);
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -101,38 +119,68 @@ export default function CampaignsTable({ data }: Props) {
     return data.filter((c) => {
       if (platform !== "all" && c.platform !== platform) return false;
       if (statusFilter !== "all" && (c.status ?? "") !== statusFilter) return false;
+      if (objectiveFilter !== "all" && (c.objectiveName ?? "") !== objectiveFilter) return false;
+      if (vehicleFilter !== "all" && (c.vehicleName ?? "") !== vehicleFilter) return false;
       if (min != null && c.spend < min) return false;
       if (max != null && c.spend > max) return false;
-      if (q && !c.campaignName.toLowerCase().includes(q) && !(c.tags ?? []).some((t) => t.value.toLowerCase().includes(q))) return false;
-      if (selectedTags.size > 0) {
-        const tagSet = new Set((c.tags ?? []).map((t) => t.value));
-        for (const t of selectedTags) if (!tagSet.has(t)) return false;
+      if (q) {
+        const hay = [c.campaignName, c.objectiveName ?? "", c.vehicleName ?? ""].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [data, filter, platform, statusFilter, minSpend, maxSpend, selectedTags]);
+  }, [data, filter, platform, statusFilter, objectiveFilter, vehicleFilter, minSpend, maxSpend]);
 
   const sorted = useMemo(() => {
     const accessor = SORT_ACCESSOR[sortKey];
     const arr = [...filtered];
     arr.sort((a, b) => {
-      const av = accessor(a);
-      const bv = accessor(b);
-      if (typeof av === "string" && typeof bv === "string") {
-        return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-      }
-      const an = typeof av === "number" ? av : 0;
-      const bn = typeof bv === "number" ? bv : 0;
+      const av = accessor(a); const bv = accessor(b);
+      if (typeof av === "string" && typeof bv === "string") return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+      const an = typeof av === "number" ? av : 0; const bn = typeof bv === "number" ? bv : 0;
       return sortDir === "asc" ? an - bn : bn - an;
     });
     return arr;
   }, [filtered, sortKey, sortDir]);
 
+  // Build the Objetivo → Veículo → Campanha tree.
+  const grouped = useMemo(() => {
+    const objMap = new Map<string, Map<string, CampaignRow[]>>();
+    for (const c of sorted) {
+      const oKey = c.objectiveName ?? UNGROUPED_OBJECTIVE;
+      const vKey = c.vehicleName ?? UNGROUPED_VEHICLE;
+      let vehicleMap = objMap.get(oKey);
+      if (!vehicleMap) { vehicleMap = new Map(); objMap.set(oKey, vehicleMap); }
+      const list = vehicleMap.get(vKey) ?? [];
+      list.push(c);
+      vehicleMap.set(vKey, list);
+    }
+    const objNames = Array.from(objMap.keys()).sort((a, b) => {
+      if (a === UNGROUPED_OBJECTIVE) return 1;
+      if (b === UNGROUPED_OBJECTIVE) return -1;
+      return a.localeCompare(b);
+    });
+    return objNames.map((objName) => {
+      const vehicleMap = objMap.get(objName)!;
+      const vehicleNames = Array.from(vehicleMap.keys()).sort((a, b) => {
+        if (a === UNGROUPED_VEHICLE) return 1;
+        if (b === UNGROUPED_VEHICLE) return -1;
+        return a.localeCompare(b);
+      });
+      const allRowsInObj: CampaignRow[] = [];
+      const vehicles = vehicleNames.map((vehName) => {
+        const rows = vehicleMap.get(vehName)!;
+        allRowsInObj.push(...rows);
+        return { vehicleName: vehName, rows, agg: aggregate(rows) };
+      });
+      return { objectiveName: objName, vehicles, agg: aggregate(allRowsInObj) };
+    });
+  }, [sorted]);
+
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir(sortDir === "asc" ? "desc" : "asc");
     else { setSortKey(key); setSortDir(key === "campaignName" ? "asc" : "desc"); }
   }
-
   function toggleColumn(key: SortKey) {
     setVisibleCols((prev) => {
       const next = new Set(prev);
@@ -141,19 +189,12 @@ export default function CampaignsTable({ data }: Props) {
       return next;
     });
   }
-
-  function toggleTag(tag: string) {
-    setSelectedTags((prev) => {
-      const next = new Set(prev);
-      if (next.has(tag)) next.delete(tag); else next.add(tag);
-      return next;
-    });
-  }
-
   function SortIcon({ k }: { k: SortKey }) {
     if (sortKey !== k) return <ArrowUpDown className="w-3 h-3 inline ml-1 opacity-40" />;
     return sortDir === "asc" ? <ArrowUp className="w-3 h-3 inline ml-1" /> : <ArrowDown className="w-3 h-3 inline ml-1" />;
   }
+
+  const visibleColCount = visibleCols.size;
 
   return (
     <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
@@ -163,84 +204,73 @@ export default function CampaignsTable({ data }: Props) {
             <div className="space-y-1">
               <div className="eyebrow text-[var(--fg-3)]">Detalhamento</div>
               <CardTitle className="text-base font-serif font-medium tracking-tight">Desempenho por Campanha</CardTitle>
-              <p className="text-xs text-[var(--fg-3)]">Filtre, ordene e exporte as campanhas desta semana.</p>
+              <p className="text-xs text-[var(--fg-3)]">Filtre, agrupe por Objetivo → Veículo → Campanha, ordene e exporte.</p>
             </div>
-            <Button variant="outline" size="sm" className="h-8" onClick={() => downloadCsv(sorted)}>
-              <Download className="w-3.5 h-3.5 mr-1.5" />
-              Exportar CSV
-            </Button>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center rounded-md border border-[var(--stroke-1)] bg-[var(--bg-1)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grouped")}
+                  aria-label="Visualização agrupada"
+                  className={`h-7 px-2 rounded text-xs flex items-center gap-1 ${viewMode === "grouped" ? "bg-[var(--bg-2)] text-[var(--fg-1)]" : "text-[var(--fg-3)]"}`}
+                >
+                  <Layers className="w-3.5 h-3.5" />Agrupado
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("flat")}
+                  aria-label="Visualização plana"
+                  className={`h-7 px-2 rounded text-xs flex items-center gap-1 ${viewMode === "flat" ? "bg-[var(--bg-2)] text-[var(--fg-1)]" : "text-[var(--fg-3)]"}`}
+                >
+                  <List className="w-3.5 h-3.5" />Lista
+                </button>
+              </div>
+              <Button variant="outline" size="sm" className="h-8" onClick={() => downloadCsv(sorted)}>
+                <Download className="w-3.5 h-3.5 mr-1.5" />
+                Exportar CSV
+              </Button>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              placeholder="Buscar campanha ou tag…"
+              placeholder="Buscar campanha, objetivo ou veículo…"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="h-8 w-[220px] bg-[var(--bg-1)] border-[var(--stroke-1)]"
+              className="h-8 w-[260px] bg-[var(--bg-1)] border-[var(--stroke-1)]"
             />
             <Select value={platform} onValueChange={setPlatform}>
-              <SelectTrigger className="h-8 w-[140px] bg-[var(--bg-1)] border-[var(--stroke-1)] capitalize">
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="h-8 w-[140px] bg-[var(--bg-1)] border-[var(--stroke-1)] capitalize"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas plataformas</SelectItem>
-                {platforms.map((p) => (
-                  <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>
-                ))}
+                {platforms.map((p) => (<SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={objectiveFilter} onValueChange={setObjectiveFilter}>
+              <SelectTrigger className="h-8 w-[160px] bg-[var(--bg-1)] border-[var(--stroke-1)]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos objetivos</SelectItem>
+                {objectives.map((o) => (<SelectItem key={o} value={o}>{o}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={vehicleFilter} onValueChange={setVehicleFilter}>
+              <SelectTrigger className="h-8 w-[140px] bg-[var(--bg-1)] border-[var(--stroke-1)]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos veículos</SelectItem>
+                {vehicles.map((v) => (<SelectItem key={v} value={v}>{v}</SelectItem>))}
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 w-[140px] bg-[var(--bg-1)] border-[var(--stroke-1)] capitalize">
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="h-8 w-[140px] bg-[var(--bg-1)] border-[var(--stroke-1)] capitalize"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos status</SelectItem>
-                {statuses.map((s) => (
-                  <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
-                ))}
+                {statuses.map((s) => (<SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>))}
               </SelectContent>
             </Select>
             <div className="flex items-center gap-1">
-              <Input
-                placeholder="Invest. min"
-                value={minSpend}
-                onChange={(e) => setMinSpend(e.target.value)}
-                className="h-8 w-[100px] bg-[var(--bg-1)] border-[var(--stroke-1)]"
-              />
+              <Input placeholder="Invest. min" value={minSpend} onChange={(e) => setMinSpend(e.target.value)} className="h-8 w-[100px] bg-[var(--bg-1)] border-[var(--stroke-1)]" />
               <span className="text-xs text-[var(--fg-4)]">–</span>
-              <Input
-                placeholder="max"
-                value={maxSpend}
-                onChange={(e) => setMaxSpend(e.target.value)}
-                className="h-8 w-[80px] bg-[var(--bg-1)] border-[var(--stroke-1)]"
-              />
+              <Input placeholder="max" value={maxSpend} onChange={(e) => setMaxSpend(e.target.value)} className="h-8 w-[80px] bg-[var(--bg-1)] border-[var(--stroke-1)]" />
             </div>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8">
-                  <Tag className="w-3.5 h-3.5 mr-1.5" />
-                  Tags{selectedTags.size > 0 ? ` (${selectedTags.size})` : ""}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-64 p-3 max-h-[280px] overflow-auto bg-[var(--bg-2)] border-[var(--stroke-1)]">
-                {allTags.length === 0 ? (
-                  <div className="text-xs text-[var(--fg-3)]">Nenhuma tag detectada.</div>
-                ) : (
-                  <div className="space-y-2">
-                    {allTags.map((t) => (
-                      <Label key={t} className="flex items-center gap-2 text-sm cursor-pointer">
-                        <Checkbox checked={selectedTags.has(t)} onCheckedChange={() => toggleTag(t)} />
-                        <span>{t}</span>
-                      </Label>
-                    ))}
-                    {selectedTags.size > 0 && (
-                      <Button variant="ghost" size="sm" className="h-7 w-full mt-2" onClick={() => setSelectedTags(new Set())}>
-                        Limpar
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </PopoverContent>
-            </Popover>
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="h-8">
@@ -284,46 +314,75 @@ export default function CampaignsTable({ data }: Props) {
           <TableBody>
             {sorted.length === 0 ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={visibleCols.size} className="text-center py-8 text-[var(--fg-3)]">
+                <TableCell colSpan={visibleColCount} className="text-center py-8 text-[var(--fg-3)]">
                   Nenhuma campanha encontrada.
                 </TableCell>
               </TableRow>
+            ) : viewMode === "flat" ? (
+              sorted.map((c, idx) => renderCampaignRow(c, idx, visibleCols))
             ) : (
-              sorted.map((c, idx) => (
-                <TableRow
-                  key={c.campaignId}
-                  className={`border-[var(--stroke-1)] hover:bg-[var(--elevate-1)] ${idx % 2 === 1 ? "bg-[var(--bg-1)]/40" : ""}`}
-                >
-                  {visibleCols.has("campaignName") && (
-                    <TableCell className="py-3 align-top">
-                      <div className="flex flex-col gap-1.5">
-                        <div className="font-medium text-sm leading-snug line-clamp-2 text-[var(--fg-1)]" title={c.campaignName}>{c.campaignName}</div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-medium text-[var(--fg-2)] capitalize">
-                            {c.platform}
-                          </Badge>
-                          {c.status && <span className="text-[10px] text-[var(--fg-3)] capitalize">{c.status}</span>}
-                          {(c.tags ?? []).slice(0, 3).map((t, i) => (
-                            <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-medium whitespace-nowrap">
-                              {t.value}
-                            </span>
-                          ))}
-                        </div>
+              grouped.flatMap((objGroup) => [
+                <TableRow key={`obj:${objGroup.objectiveName}`} className="bg-[var(--tg-red-wash)] hover:bg-[var(--tg-red-wash)] border-[var(--stroke-1)]">
+                  <TableCell colSpan={visibleColCount} className="py-2 align-middle">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Layers className="w-3.5 h-3.5 text-[var(--tg-red-deep)]" />
+                      <span className="eyebrow text-[10px] text-[var(--tg-red-deep)] font-semibold">Objetivo</span>
+                      <span className="font-serif text-sm font-medium text-[var(--tg-red-deep)]">{objGroup.objectiveName}</span>
+                      <span className="text-[10px] text-[var(--tg-red-deep)] ml-auto tabular-nums">
+                        {formatCurrency(objGroup.agg.spend)} · {formatNumber(objGroup.agg.conversions, 0)} conv.
+                      </span>
+                    </div>
+                  </TableCell>
+                </TableRow>,
+                ...objGroup.vehicles.flatMap((vehGroup) => [
+                  <TableRow key={`obj:${objGroup.objectiveName}|veh:${vehGroup.vehicleName}`} className="bg-[var(--bg-1)] hover:bg-[var(--bg-1)] border-[var(--stroke-1)]">
+                    <TableCell colSpan={visibleColCount} className="py-1.5 align-middle">
+                      <div className="flex items-center gap-2 pl-5">
+                        <span className="eyebrow text-[10px] text-[var(--fg-3)]">Veículo</span>
+                        <span className="text-xs font-medium text-[var(--fg-2)]">{vehGroup.vehicleName}</span>
+                        <span className="text-[10px] text-[var(--fg-3)] ml-auto tabular-nums">
+                          {formatCurrency(vehGroup.agg.spend)} · {formatNumber(vehGroup.agg.conversions, 0)} conv.
+                        </span>
                       </div>
                     </TableCell>
-                  )}
-                  {visibleCols.has("spend") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatCurrency(c.spend)}</TableCell>}
-                  {visibleCols.has("conversions") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatNumber(c.conversions, 0)}</TableCell>}
-                  {visibleCols.has("cpa") && <TableCell className="text-right tabular-nums text-sm font-medium align-top py-3">{formatCurrency(c.cpa)}</TableCell>}
-                  {visibleCols.has("ctr") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatPercent(c.ctr ?? 0, 2)}</TableCell>}
-                  {visibleCols.has("cpc") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatCurrency(c.cpc)}</TableCell>}
-                  {visibleCols.has("cpm") && <TableCell className="text-right tabular-nums text-sm text-[var(--fg-3)] align-top py-3">{formatCurrency(c.cpm)}</TableCell>}
-                </TableRow>
-              ))
+                  </TableRow>,
+                  ...vehGroup.rows.map((c, idx) => renderCampaignRow(c, idx, visibleCols, true)),
+                ]),
+              ])
             )}
           </TableBody>
         </Table>
       </CardContent>
     </Card>
+  );
+}
+
+function renderCampaignRow(c: CampaignRow, idx: number, visibleCols: Set<SortKey>, indented = false) {
+  return (
+    <TableRow key={c.campaignId} className={`border-[var(--stroke-1)] hover:bg-[var(--elevate-1)] ${idx % 2 === 1 ? "bg-[var(--bg-1)]/40" : ""}`}>
+      {visibleCols.has("campaignName") && (
+        <TableCell className={`py-3 align-top ${indented ? "pl-10" : ""}`}>
+          <div className="flex flex-col gap-1.5">
+            <div className="font-medium text-sm leading-snug line-clamp-2 text-[var(--fg-1)]" title={c.campaignName}>{c.campaignName}</div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-[var(--stroke-2)] bg-[var(--bg-1)] font-medium text-[var(--fg-2)] capitalize">{c.platform}</Badge>
+              {c.status && <span className="text-[10px] text-[var(--fg-3)] capitalize">{c.status}</span>}
+              {c.objectiveName && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-medium whitespace-nowrap">{c.objectiveName}</span>
+              )}
+              {c.vehicleName && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-1)] border border-[var(--stroke-2)] text-[var(--fg-2)] font-medium whitespace-nowrap">{c.vehicleName}</span>
+              )}
+            </div>
+          </div>
+        </TableCell>
+      )}
+      {visibleCols.has("spend") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatCurrency(c.spend)}</TableCell>}
+      {visibleCols.has("conversions") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatNumber(c.conversions, 0)}</TableCell>}
+      {visibleCols.has("cpa") && <TableCell className="text-right tabular-nums text-sm font-medium align-top py-3">{formatCurrency(c.cpa)}</TableCell>}
+      {visibleCols.has("ctr") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatPercent(c.ctr ?? 0, 2)}</TableCell>}
+      {visibleCols.has("cpc") && <TableCell className="text-right tabular-nums text-sm align-top py-3">{formatCurrency(c.cpc)}</TableCell>}
+      {visibleCols.has("cpm") && <TableCell className="text-right tabular-nums text-sm text-[var(--fg-3)] align-top py-3">{formatCurrency(c.cpm)}</TableCell>}
+    </TableRow>
   );
 }

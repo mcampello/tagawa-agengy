@@ -11,6 +11,8 @@ tags:
   - name: auth
   - name: clients
   - name: products
+  - name: objectives
+  - name: vehicles
   - name: campaigns
   - name: weeks
   - name: imports
@@ -178,6 +180,126 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OkResponse" }
 
+  /objectives:
+    get:
+      operationId: listObjectives
+      tags: [objectives]
+      parameters:
+        - { in: query, name: clientId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Objectives for client
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Objective" }
+    post:
+      operationId: createObjective
+      tags: [objectives]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateObjectiveBody" }
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objective" }
+  /objectives/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateObjective
+      tags: [objectives]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateObjectiveBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Objective" }
+    delete:
+      operationId: deleteObjective
+      tags: [objectives]
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+        "409":
+          description: Cannot delete — referenced by campaigns
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InUseError" }
+
+  /vehicles:
+    get:
+      operationId: listVehicles
+      tags: [vehicles]
+      parameters:
+        - { in: query, name: clientId, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Vehicles for client
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Vehicle" }
+    post:
+      operationId: createVehicle
+      tags: [vehicles]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateVehicleBody" }
+      responses:
+        "200":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+  /vehicles/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    patch:
+      operationId: updateVehicle
+      tags: [vehicles]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateVehicleBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+    delete:
+      operationId: deleteVehicle
+      tags: [vehicles]
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+        "409":
+          description: Cannot delete — referenced by campaigns
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InUseError" }
+
   /campaigns:
     get:
       operationId: listCampaigns
@@ -234,21 +356,6 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OkResponse" }
 
-  /campaign-mappings:
-    get:
-      operationId: listCampaignMappings
-      tags: [campaigns]
-      parameters:
-        - { in: query, name: productId, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: List of mappings
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/CampaignMapping" }
-
   /weeks:
     get:
       operationId: listWeeks
@@ -295,20 +402,6 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/ImportRecord" }
-    post:
-      operationId: createImport
-      tags: [imports]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CreateImportBody" }
-      responses:
-        "200":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CreateImportResponse" }
 
   /performance:
     get:
@@ -398,7 +491,6 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/OverviewCard" }
 
-
   /imports/preview:
     post:
       operationId: previewImport
@@ -410,7 +502,7 @@ paths:
             schema: { $ref: "#/components/schemas/PreviewImportBody" }
       responses:
         "200":
-          description: Preview parsed CSV with suggestions
+          description: Preview parsed CSV with auto-link suggestions
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PreviewImportResponse" }
@@ -436,20 +528,6 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ConfirmImportConflict" }
 
-  /tag-categories:
-    get:
-      operationId: listTagCategories
-      tags: [imports]
-      parameters:
-        - { in: query, name: clientId, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Tag categories for client
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/TagCategory" }
 components:
   schemas:
     HealthStatus:
@@ -461,6 +539,14 @@ components:
       type: object
       properties: { ok: { type: boolean } }
       required: [ok]
+
+    InUseError:
+      type: object
+      properties:
+        error: { type: string }
+        message: { type: string }
+        usageCount: { type: integer }
+      required: [error, message]
 
     AuthUser:
       type: object
@@ -516,33 +602,91 @@ components:
         name: { type: string, minLength: 1 }
       required: [clientId, name]
 
+    Objective:
+      type: object
+      properties:
+        id: { type: string }
+        clientId: { type: string }
+        name: { type: string }
+        isArchived: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        usageCount: { type: integer, minimum: 0, description: "Number of campaigns currently referencing this objective." }
+      required: [id, clientId, name, isArchived, createdAt, usageCount]
+
+    CreateObjectiveBody:
+      type: object
+      properties:
+        clientId: { type: string }
+        name: { type: string, minLength: 1 }
+      required: [clientId, name]
+
+    UpdateObjectiveBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        isArchived: { type: boolean }
+
+    Vehicle:
+      type: object
+      properties:
+        id: { type: string }
+        clientId: { type: string }
+        name: { type: string }
+        isArchived: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        usageCount: { type: integer, minimum: 0, description: "Number of campaigns currently referencing this vehicle." }
+      required: [id, clientId, name, isArchived, createdAt, usageCount]
+
+    CreateVehicleBody:
+      type: object
+      properties:
+        clientId: { type: string }
+        name: { type: string, minLength: 1 }
+      required: [clientId, name]
+
+    UpdateVehicleBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        isArchived: { type: boolean }
+
     Campaign:
       type: object
       properties:
         id: { type: string }
+        clientId: { type: string }
         productId: { type: string }
+        objectiveId: { type: string }
+        objectiveName: { type: string }
+        vehicleId: { type: string }
+        vehicleName: { type: string }
         name: { type: string }
         platform: { $ref: "#/components/schemas/Platform" }
+        platformCampaignId: { type: string }
+        isArchived: { type: boolean }
         createdAt: { type: string, format: date-time }
-      required: [id, productId, name, platform, createdAt]
+      required: [id, clientId, productId, objectiveId, vehicleId, name, platform, platformCampaignId, isArchived, createdAt]
 
     CreateCampaignBody:
       type: object
       properties:
         productId: { type: string }
+        objectiveId: { type: string }
+        vehicleId: { type: string }
         name: { type: string, minLength: 1 }
         platform: { $ref: "#/components/schemas/Platform" }
-      required: [productId, name, platform]
+        platformCampaignId: { type: string, minLength: 1 }
+      required: [productId, objectiveId, vehicleId, name, platform, platformCampaignId]
 
-    CampaignMapping:
+    UpdateCampaignBody:
       type: object
       properties:
-        id: { type: string }
-        productId: { type: string }
+        name: { type: string }
+        objectiveId: { type: string }
+        vehicleId: { type: string }
         platform: { $ref: "#/components/schemas/Platform" }
-        campaignNameRaw: { type: string }
-        campaignId: { type: string }
-      required: [id, productId, platform, campaignNameRaw, campaignId]
+        platformCampaignId: { type: string, minLength: 1 }
+        isArchived: { type: boolean }
 
     WeekStatus:
       type: string
@@ -563,12 +707,6 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Platform" }
       required: [id, productId, isoWeek, year, weekStart, weekEnd, status, importedPlatforms]
-
-    UpdateCampaignBody:
-      type: object
-      properties:
-        name: { type: string }
-        platform: { $ref: "#/components/schemas/Platform" }
 
     UpdateWeekStatusBody:
       type: object
@@ -593,6 +731,7 @@ components:
     NormalizedRecord:
       type: object
       properties:
+        platformCampaignId: { type: [string, "null"] }
         campaignNameRaw: { type: string }
         status: { type: [string, "null"] }
         spend: { type: number }
@@ -609,41 +748,26 @@ components:
 
     CampaignBinding:
       type: object
-      description: Maps a raw campaign name to either an existing campaign or a new campaign to create.
+      description: Maps a parsed CSV row to either an existing campaign (matched by platform ID) or a new campaign to create with explicit objective + vehicle.
       properties:
+        platformCampaignId: { type: [string, "null"] }
         campaignNameRaw: { type: string }
-        campaignId: { type: [string, "null"] }
-        createIfMissing: { type: boolean }
-      required: [campaignNameRaw]
+        existingCampaignId: { type: [string, "null"] }
+        newCampaign:
+          oneOf:
+            - { $ref: "#/components/schemas/NewCampaignSpec" }
+            - { type: "null" }
+        ignored: { type: boolean }
+      required: [campaignNameRaw, ignored]
 
-    CreateImportBody:
+    NewCampaignSpec:
       type: object
       properties:
         productId: { type: string }
-        platform: { $ref: "#/components/schemas/Platform" }
-        isoWeek: { type: integer }
-        year: { type: integer }
-        weekStart: { type: string }
-        weekEnd: { type: string }
-        periodStart: { type: string }
-        periodEnd: { type: string }
-        overwrite: { type: boolean }
-        bindings:
-          type: array
-          items: { $ref: "#/components/schemas/CampaignBinding" }
-        records:
-          type: array
-          items: { $ref: "#/components/schemas/NormalizedRecord" }
-      required: [productId, platform, isoWeek, year, weekStart, weekEnd, periodStart, periodEnd, bindings, records]
-
-    CreateImportResponse:
-      type: object
-      properties:
-        importId: { type: string }
-        weekId: { type: string }
-        rowCount: { type: integer }
-        overwritten: { type: boolean }
-      required: [importId, weekId, rowCount, overwritten]
+        objectiveId: { type: string }
+        vehicleId: { type: string }
+        name: { type: string, minLength: 1 }
+      required: [productId, objectiveId, vehicleId, name]
 
     KpiVariation:
       type: object
@@ -699,6 +823,10 @@ components:
         campaignId: { type: string }
         campaignName: { type: string }
         platform: { $ref: "#/components/schemas/Platform" }
+        objectiveId: { type: [string, "null"] }
+        objectiveName: { type: [string, "null"] }
+        vehicleId: { type: [string, "null"] }
+        vehicleName: { type: [string, "null"] }
         status: { type: [string, "null"] }
         spend: { type: number }
         impressions: { type: integer }
@@ -717,19 +845,7 @@ components:
         prevCpa: { type: [number, "null"] }
         prevCtr: { type: [number, "null"] }
         prevCpm: { type: [number, "null"] }
-        tags:
-          type: array
-          items: { $ref: "#/components/schemas/TagRef" }
-      required: [campaignId, campaignName, platform, spend, impressions, clicks, conversions, tags]
-
-    TagRef:
-      type: object
-      properties:
-        id: { type: string }
-        value: { type: string }
-        normalizedValue: { type: string }
-        category: { type: string }
-      required: [id, value, normalizedValue, category]
+      required: [campaignId, campaignName, platform, spend, impressions, clicks, conversions]
 
     PerformanceBundle:
       type: object
@@ -842,15 +958,6 @@ components:
         statusColor: { type: string, enum: [green, yellow, gray, red] }
       required: [productId, productName, clientId, clientName, currentWeekStatus, importedPlatforms, criticalAlertCount, warningAlertCount, statusColor]
 
-    TagCategory:
-      type: object
-      properties:
-        id: { type: string }
-        clientId: { type: string }
-        name: { type: string }
-        isSystem: { type: boolean }
-      required: [id, clientId, name, isSystem]
-
     PreviewImportBody:
       type: object
       properties:
@@ -859,41 +966,39 @@ components:
         csvText: { type: string, description: "Raw CSV file contents." }
       required: [clientId, platform, csvText]
 
-    PreviewImportSuggestion:
-      type: object
-      description: Match suggestion against an existing record (product or tag).
-      properties:
-        id: { type: string }
-        label: { type: string }
-        similarity: { type: number, description: "0-1 similarity score, 1.0 = exact match." }
-      required: [id, label, similarity]
-
-    PreviewImportTagToken:
-      type: object
-      properties:
-        rawValue: { type: string }
-        normalizedValue: { type: string }
-        suggestedCategoryId: { type: [string, "null"] }
-        suggestedCategoryName: { type: [string, "null"] }
-        tagSuggestions:
-          type: array
-          items: { $ref: "#/components/schemas/PreviewImportSuggestion" }
-      required: [rawValue, normalizedValue, tagSuggestions]
-
     PreviewImportCampaign:
       type: object
       properties:
+        platformCampaignId: { type: [string, "null"] }
         campaignNameRaw: { type: string }
         ignoredByDefault: { type: boolean }
         status: { type: [string, "null"] }
         metrics: { $ref: "#/components/schemas/NormalizedRecord" }
-        productSuggestions:
-          type: array
-          items: { $ref: "#/components/schemas/PreviewImportSuggestion" }
-        tokens:
-          type: array
-          items: { $ref: "#/components/schemas/PreviewImportTagToken" }
-      required: [campaignNameRaw, ignoredByDefault, metrics, productSuggestions, tokens]
+        existingCampaign:
+          oneOf:
+            - { $ref: "#/components/schemas/PreviewExistingCampaign" }
+            - { type: "null" }
+      required: [campaignNameRaw, ignoredByDefault, metrics]
+
+    PreviewExistingCampaign:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        productId: { type: string }
+        productName: { type: string }
+        objectiveId: { type: string }
+        objectiveName: { type: string }
+        vehicleId: { type: string }
+        vehicleName: { type: string }
+      required: [id, name, productId, productName, objectiveId, objectiveName, vehicleId, vehicleName]
+
+    PreviewProduct:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+      required: [id, name]
 
     PreviewImportResponse:
       type: object
@@ -913,54 +1018,14 @@ components:
           items: { $ref: "#/components/schemas/PreviewImportCampaign" }
         existingProducts:
           type: array
-          items:
-            type: object
-            properties:
-              id: { type: string }
-              name: { type: string }
-            required: [id, name]
-        existingCategories:
+          items: { $ref: "#/components/schemas/PreviewProduct" }
+        existingObjectives:
           type: array
-          items: { $ref: "#/components/schemas/TagCategory" }
-        existingTags:
+          items: { $ref: "#/components/schemas/Objective" }
+        existingVehicles:
           type: array
-          items:
-            type: object
-            properties:
-              id: { type: string }
-              value: { type: string }
-              normalizedValue: { type: string }
-              categoryId: { type: string }
-              categoryName: { type: string }
-            required: [id, value, normalizedValue, categoryId, categoryName]
-      required: [platform, warnings, campaigns, existingProducts, existingCategories, existingTags]
-
-    ConfirmImportRef:
-      type: object
-      description: Reference to either an existing record (existingId) or a new one (newName/newValue).
-      properties:
-        existingId: { type: [string, "null"] }
-        newName: { type: [string, "null"] }
-      required: []
-
-    ConfirmImportTag:
-      type: object
-      properties:
-        rawValue: { type: string }
-        category: { $ref: "#/components/schemas/ConfirmImportRef" }
-        tag: { $ref: "#/components/schemas/ConfirmImportRef" }
-      required: [rawValue, category, tag]
-
-    ConfirmImportCampaign:
-      type: object
-      properties:
-        campaignNameRaw: { type: string }
-        product: { $ref: "#/components/schemas/ConfirmImportRef" }
-        metrics: { $ref: "#/components/schemas/NormalizedRecord" }
-        tags:
-          type: array
-          items: { $ref: "#/components/schemas/ConfirmImportTag" }
-      required: [campaignNameRaw, product, metrics, tags]
+          items: { $ref: "#/components/schemas/Vehicle" }
+      required: [platform, warnings, campaigns, existingProducts, existingObjectives, existingVehicles]
 
     ConfirmImportBody:
       type: object
@@ -974,10 +1039,13 @@ components:
         periodStart: { type: string }
         periodEnd: { type: string }
         overwrite: { type: boolean }
-        campaigns:
+        bindings:
           type: array
-          items: { $ref: "#/components/schemas/ConfirmImportCampaign" }
-      required: [clientId, platform, isoWeek, year, weekStart, weekEnd, periodStart, periodEnd, campaigns]
+          items: { $ref: "#/components/schemas/CampaignBinding" }
+        records:
+          type: array
+          items: { $ref: "#/components/schemas/NormalizedRecord" }
+      required: [clientId, platform, isoWeek, year, weekStart, weekEnd, periodStart, periodEnd, bindings, records]
 
     ConfirmImportResult:
       type: object

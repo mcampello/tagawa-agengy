@@ -1,7 +1,17 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, recordsTable, weeksTable, campaignsTable, campaignTagsTable, tagsTable, tagCategoriesTable, alertsTable, productsTable, clientsTable } from "@workspace/db";
+import {
+  db,
+  recordsTable,
+  weeksTable,
+  campaignsTable,
+  objectivesTable,
+  vehiclesTable,
+  alertsTable,
+  productsTable,
+  clientsTable,
+} from "@workspace/db";
 import { PersistAlertsBody } from "@workspace/api-zod";
-import { and, eq, desc, sql } from "drizzle-orm";
+import { and, eq, desc, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
@@ -59,9 +69,7 @@ router.get("/performance", async (req: Request, res: Response) => {
   }
 
   const weekId = (req.query.weekId as string | undefined) ?? allWeeks.find(w => w.status === "importada")?.id ?? allWeeks[0].id;
-  const week = allWeeks.find(w => w.id === weekId)!;
 
-  // Previous importada week (skip sem_veiculacao/pendente without records)
   const importedWeeks = allWeeks.filter(w => w.status === "importada");
   const idx = importedWeeks.findIndex(w => w.id === weekId);
   const prevWeek = idx >= 0 && idx + 1 < importedWeeks.length ? importedWeeks[idx + 1] : null;
@@ -130,11 +138,17 @@ router.get("/performance", async (req: Request, res: Response) => {
     return { weekId: w.id, label: `S${w.isoWeek}`, spend: a.spend, conversions: a.conversions };
   });
 
-  // Campaigns + tags
-  const campaignAgg = new Map<string, Agg & { campaignId: string; campaignName: string; platform: string; status: string | null; budget: number | null; reach: number | null }>();
+  // Campaigns + objective + vehicle
+  type CampMeta = Agg & {
+    campaignId: string;
+    campaignName: string;
+    platform: string;
+    status: string | null;
+    budget: number | null;
+    reach: number | null;
+  };
+  const campaignAgg = new Map<string, CampMeta>();
   for (const r of recs) {
-    // Fall back to a synthetic key when the campaign was deleted
-    // (campaignId becomes NULL via ON DELETE SET NULL), grouping by raw name.
     const k = r.campaignId ?? `__orphan__:${r.platform}:${r.campaignNameRaw}`;
     let entry = campaignAgg.get(k);
     if (!entry) {
@@ -151,31 +165,36 @@ router.get("/performance", async (req: Request, res: Response) => {
     prevCampaignAgg.set(k, e);
   }
 
-  // Tags lookup
-  const campaignIds = Array.from(campaignAgg.keys());
-  const tagRows = campaignIds.length === 0 ? [] : await db
+  // Objective + vehicle lookup for non-orphan campaigns
+  const realIds = Array.from(campaignAgg.keys()).filter((k) => !k.startsWith("__orphan__:"));
+  const metaRows = realIds.length === 0 ? [] : await db
     .select({
-      campaignId: campaignTagsTable.campaignId,
-      id: tagsTable.id,
-      value: tagsTable.value,
-      normalizedValue: tagsTable.normalizedValue,
-      category: tagCategoriesTable.name,
+      id: campaignsTable.id,
+      name: campaignsTable.name,
+      objectiveId: campaignsTable.objectiveId,
+      objectiveName: objectivesTable.name,
+      vehicleId: campaignsTable.vehicleId,
+      vehicleName: vehiclesTable.name,
     })
-    .from(campaignTagsTable)
-    .innerJoin(tagsTable, eq(tagsTable.id, campaignTagsTable.tagId))
-    .innerJoin(tagCategoriesTable, eq(tagCategoriesTable.id, tagsTable.categoryId))
-    .where(sql`${campaignTagsTable.campaignId} IN (${sql.join(campaignIds.map(id => sql`${id}`), sql`,`)})`);
-  const tagsByCampaign: Record<string, { id: string; value: string; normalizedValue: string; category: string }[]> = {};
-  for (const t of tagRows) (tagsByCampaign[t.campaignId] ??= []).push({ id: t.id, value: t.value, normalizedValue: t.normalizedValue, category: t.category });
+    .from(campaignsTable)
+    .innerJoin(objectivesTable, eq(objectivesTable.id, campaignsTable.objectiveId))
+    .innerJoin(vehiclesTable, eq(vehiclesTable.id, campaignsTable.vehicleId))
+    .where(inArray(campaignsTable.id, realIds));
+  const metaById = new Map(metaRows.map((m) => [m.id, m]));
 
   const campaigns = Array.from(campaignAgg.values()).map((c) => {
     const d = aggDerive(c);
     const p = prevCampaignAgg.get(c.campaignId);
     const pd = p ? aggDerive(p) : null;
+    const meta = metaById.get(c.campaignId);
     return {
       campaignId: c.campaignId,
-      campaignName: c.campaignName,
+      campaignName: meta?.name ?? c.campaignName,
       platform: c.platform,
+      objectiveId: meta?.objectiveId ?? null,
+      objectiveName: meta?.objectiveName ?? null,
+      vehicleId: meta?.vehicleId ?? null,
+      vehicleName: meta?.vehicleName ?? null,
       status: c.status,
       spend: c.spend, impressions: c.impressions, clicks: c.clicks,
       ctr: d.ctr, cpm: d.cpm, cpc: d.cpc,
@@ -190,7 +209,6 @@ router.get("/performance", async (req: Request, res: Response) => {
       prevCpa: pd?.cpa ?? null,
       prevCtr: pd?.ctr ?? null,
       prevCpm: pd?.cpm ?? null,
-      tags: tagsByCampaign[c.campaignId] ?? [],
     };
   });
 
@@ -219,7 +237,6 @@ router.post("/alerts", async (req: Request, res: Response) => {
   if (!(await userOwnsProduct(req.user!.id, body.productId))) {
     res.status(403).json({ error: "Forbidden" }); return;
   }
-  // Replace alerts for product+week
   const conds = body.weekId
     ? and(eq(alertsTable.productId, body.productId), eq(alertsTable.weekId, body.weekId))
     : eq(alertsTable.productId, body.productId);

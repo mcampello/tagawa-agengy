@@ -75,6 +75,12 @@ export function detectPlatform(headers: string[], firstLines?: string[]): Platfo
 // Maps various header names to canonical fields per platform
 export const FIELD_ALIASES: Record<Platform, Record<string, string[]>> = {
   meta: {
+    platformCampaignId: [
+      "id da campanha",
+      "identificação da campanha",
+      "identificacao da campanha",
+      "campaign id",
+    ],
     campaignName: ["nome da campanha", "campaign name"],
     status: ["veiculação", "delivery", "status da campanha", "campaign status"],
     spend: ["valor usado (brl)", "amount spent (brl)", "valor gasto"],
@@ -89,6 +95,12 @@ export const FIELD_ALIASES: Record<Platform, Record<string, string[]>> = {
     budget: ["orçamento", "budget", "orçamento da campanha"],
   },
   google: {
+    platformCampaignId: [
+      "id da campanha",
+      "campaign id",
+      "código da campanha",
+      "codigo da campanha",
+    ],
     campaignName: ["campanha", "campaign"],
     status: ["status da campanha", "campaign status", "status"],
     spend: ["custo", "cost"],
@@ -103,6 +115,11 @@ export const FIELD_ALIASES: Record<Platform, Record<string, string[]>> = {
     budget: ["orçamento", "budget"],
   },
   tiktok: {
+    platformCampaignId: [
+      "campaign id",
+      "id da campanha",
+      "campaign id (advertiser)",
+    ],
     campaignName: ["campaign name", "nome da campanha"],
     status: ["status", "campaign status"],
     spend: ["cost (brl)", "custo (brl)", "cost", "custo"],

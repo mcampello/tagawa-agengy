@@ -117,6 +117,70 @@ describe("Platform detection — non-regression", () => {
   });
 });
 
+describe("Platform Campaign ID — ID-native matching", () => {
+  it("Meta: extracts platformCampaignId from 'ID da campanha' column", () => {
+    const csv = [
+      "Nome da campanha,Veiculação,ID da campanha,Valor usado (BRL),Impressões,Cliques (todos),CPC (todos) (BRL),CPM (custo por 1.000 impressões) (BRL),CTR (todos),Resultados,Custo por resultados",
+      "Campanha Meta A,Ativa,meta-id-001,100.00,1000,50,2.0,100,5.0,5,20.00",
+      "Campanha Meta B,Ativa,meta-id-002,200.00,2000,100,2.0,100,5.0,10,20.00",
+    ].join("\n");
+    const result = parseCsv(csv);
+    expect(result.platform).toBe("meta");
+    expect(result.records).toHaveLength(2);
+    expect(result.records.find((r) => r.campaignNameRaw === "Campanha Meta A")?.platformCampaignId).toBe("meta-id-001");
+    expect(result.records.find((r) => r.campaignNameRaw === "Campanha Meta B")?.platformCampaignId).toBe("meta-id-002");
+    expect(result.warnings.some((w) => /sem ID nativo/.test(w))).toBe(false);
+  });
+
+  it("Google: extracts platformCampaignId from 'ID da campanha' column", () => {
+    const csv = [
+      "Campanha,Status da campanha,ID da campanha,Custo,Impr.,Cliques,CTR,Conversões,Custo / conv.",
+      "Campanha Google A,Ativa,gads-001,500,5000,200,4,10,50",
+    ].join("\n");
+    const result = parseCsv(csv);
+    expect(result.platform).toBe("google");
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0].platformCampaignId).toBe("gads-001");
+  });
+
+  it("returns null platformCampaignId and warns when CSV omits ID column", () => {
+    const csv = [
+      "Nome da campanha,Veiculação,Valor usado (BRL),Impressões,Cliques (todos),CTR (todos),Resultados",
+      "Campanha sem ID,Ativa,50.00,500,25,5.0,2",
+    ].join("\n");
+    const result = parseCsv(csv);
+    expect(result.records[0].platformCampaignId).toBeNull();
+    expect(result.warnings.some((w) => /sem ID nativo/.test(w))).toBe(true);
+  });
+
+  it("aggregates multiple rows of the same campaign by ID, not by name", () => {
+    const csv = [
+      "Nome da campanha,Veiculação,ID da campanha,Valor usado (BRL),Impressões,Cliques (todos),CTR (todos),Resultados",
+      "Campanha Renomeada,Ativa,same-id-99,100.00,1000,50,5.0,5",
+      "Campanha Original,Ativa,same-id-99,200.00,2000,100,5.0,10",
+    ].join("\n");
+    const result = parseCsv(csv);
+    expect(result.records).toHaveLength(1);
+    expect(result.records[0].platformCampaignId).toBe("same-id-99");
+    expect(result.records[0].spend).toBeCloseTo(300, 2);
+    expect(result.records[0].impressions).toBe(3000);
+    expect(result.records[0].clicks).toBe(150);
+    expect(result.records[0].conversions).toBe(15);
+  });
+
+  it("does NOT collapse rows with different IDs even when names match", () => {
+    const csv = [
+      "Nome da campanha,Veiculação,ID da campanha,Valor usado (BRL),Impressões,Cliques (todos),CTR (todos),Resultados",
+      "Mesmo Nome,Ativa,id-A,100.00,1000,50,5.0,5",
+      "Mesmo Nome,Ativa,id-B,200.00,2000,100,5.0,10",
+    ].join("\n");
+    const result = parseCsv(csv);
+    expect(result.records).toHaveLength(2);
+    const ids = result.records.map((r) => r.platformCampaignId).sort();
+    expect(ids).toEqual(["id-A", "id-B"]);
+  });
+});
+
 describe("Number parsing edge cases", () => {
   it("treats hyphen as null", () => {
     const csv = [

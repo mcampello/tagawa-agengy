@@ -193,7 +193,10 @@ export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResu
 
     uniqueCampaigns.add(campaignNameRaw);
 
+    const platformCampaignId = (findColumnValue(row, aliases.platformCampaignId ?? [], headerMap) ?? "").trim() || null;
+
     const rec: ParsedRecord = {
+      platformCampaignId,
       campaignNameRaw,
       status: (findColumnValue(row, aliases.status, headerMap) ?? null)?.trim() || null,
       spend: parseNumberBR(findColumnValue(row, aliases.spend, headerMap)) ?? 0,
@@ -216,27 +219,63 @@ export function parseCsv(rawText: string, options: ParseOptions = {}): ParseResu
     );
   }
 
-  // Aggregate per-row records by campaignNameRaw if there are dates (multiple days per campaign)
+  // Aggregate per-row records by native platformCampaignId when present, else
+  // by campaignNameRaw. CSV exports often contain one row per day per campaign.
   let finalRecords = records;
   if (minDate && maxDate) {
-    const byName = new Map<string, ParsedRecord>();
+    const byKey = new Map<string, ParsedRecord>();
     for (const r of records) {
-      const existing = byName.get(r.campaignNameRaw);
-      if (!existing) { byName.set(r.campaignNameRaw, { ...r }); continue; }
+      const key = r.platformCampaignId
+        ? `id:${r.platformCampaignId}`
+        : `name:${r.campaignNameRaw}`;
+      const existing = byKey.get(key);
+      if (!existing) { byKey.set(key, { ...r }); continue; }
       existing.spend += r.spend;
       existing.impressions += r.impressions;
       existing.clicks += r.clicks;
       existing.conversions += r.conversions;
       if (r.reach != null) existing.reach = (existing.reach ?? 0) + r.reach;
-      // Keep budget as max
       if (r.budget != null) existing.budget = Math.max(existing.budget ?? 0, r.budget);
-      // Recompute derived metrics
       existing.ctr = existing.impressions > 0 ? (existing.clicks / existing.impressions) * 100 : null;
       existing.cpm = existing.impressions > 0 ? (existing.spend / existing.impressions) * 1000 : null;
       existing.cpc = existing.clicks > 0 ? existing.spend / existing.clicks : null;
       existing.costPerConversion = existing.conversions > 0 ? existing.spend / existing.conversions : null;
     }
-    finalRecords = Array.from(byName.values());
+    finalRecords = Array.from(byKey.values());
+  } else {
+    // Single-day exports may still repeat a campaign across multiple ad sets.
+    // When platformCampaignId is present we still aggregate by it so that a
+    // single platform campaign appears once.
+    const haveIds = records.some((r) => r.platformCampaignId);
+    if (haveIds) {
+      const byKey = new Map<string, ParsedRecord>();
+      for (const r of records) {
+        if (!r.platformCampaignId) { byKey.set(`name:${r.campaignNameRaw}::${byKey.size}`, { ...r }); continue; }
+        const key = `id:${r.platformCampaignId}`;
+        const existing = byKey.get(key);
+        if (!existing) { byKey.set(key, { ...r }); continue; }
+        existing.spend += r.spend;
+        existing.impressions += r.impressions;
+        existing.clicks += r.clicks;
+        existing.conversions += r.conversions;
+        if (r.reach != null) existing.reach = (existing.reach ?? 0) + r.reach;
+        if (r.budget != null) existing.budget = Math.max(existing.budget ?? 0, r.budget);
+        existing.ctr = existing.impressions > 0 ? (existing.clicks / existing.impressions) * 100 : null;
+        existing.cpm = existing.impressions > 0 ? (existing.spend / existing.impressions) * 1000 : null;
+        existing.cpc = existing.clicks > 0 ? existing.spend / existing.clicks : null;
+        existing.costPerConversion = existing.conversions > 0 ? existing.spend / existing.conversions : null;
+      }
+      finalRecords = Array.from(byKey.values());
+    }
+  }
+
+  // Surface a warning when CSV omits the platform campaign ID column —
+  // matching falls back to campaign name which is fragile.
+  const missingId = finalRecords.filter((r) => !r.platformCampaignId).length;
+  if (missingId > 0) {
+    warnings.push(
+      `${missingId} campanha(s) sem ID nativo da plataforma — adicione a coluna "ID da campanha" / "Campaign ID" ao exportar para vinculação confiável.`,
+    );
   }
 
   // Determine period: use date columns if present, else best guess from preamble

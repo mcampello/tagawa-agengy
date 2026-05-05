@@ -36,16 +36,57 @@ export const productsTable = pgTable(
   (t) => [index("idx_products_client").on(t.clientId)],
 );
 
+export const objectivesTable = pgTable(
+  "objectives",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isArchived: boolean("is_archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_objectives_client_name").on(t.clientId, t.name),
+    index("idx_objectives_client").on(t.clientId),
+  ],
+);
+
+export const vehiclesTable = pgTable(
+  "vehicles",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    isArchived: boolean("is_archived").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("uq_vehicles_client_name").on(t.clientId, t.name),
+    index("idx_vehicles_client").on(t.clientId),
+  ],
+);
+
 export const campaignsTable = pgTable(
   "campaigns",
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
     productId: varchar("product_id").notNull().references(() => productsTable.id, { onDelete: "cascade" }),
+    objectiveId: varchar("objective_id").notNull().references(() => objectivesTable.id, { onDelete: "restrict" }),
+    vehicleId: varchar("vehicle_id").notNull().references(() => vehiclesTable.id, { onDelete: "restrict" }),
     name: text("name").notNull(),
     platform: varchar("platform", { length: 16 }).notNull(),
+    platformCampaignId: text("platform_campaign_id").notNull(),
+    isArchived: boolean("is_archived").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("idx_campaigns_product").on(t.productId)],
+  (t) => [
+    index("idx_campaigns_client").on(t.clientId),
+    index("idx_campaigns_product").on(t.productId),
+    index("idx_campaigns_objective").on(t.objectiveId),
+    index("idx_campaigns_vehicle").on(t.vehicleId),
+    uniqueIndex("uq_campaigns_client_platform_extid").on(t.clientId, t.platform, t.platformCampaignId),
+  ],
 );
 
 export const weeksTable = pgTable(
@@ -97,6 +138,7 @@ export const recordsTable = pgTable(
     productId: varchar("product_id").notNull().references(() => productsTable.id, { onDelete: "cascade" }),
     weekId: varchar("week_id").notNull().references(() => weeksTable.id, { onDelete: "cascade" }),
     platform: varchar("platform", { length: 16 }).notNull(),
+    platformCampaignId: text("platform_campaign_id"),
     campaignNameRaw: text("campaign_name_raw").notNull(),
     status: text("status"),
     spend: decimal("spend", { precision: 14, scale: 2 }).notNull().default("0"),
@@ -115,71 +157,6 @@ export const recordsTable = pgTable(
     index("idx_records_import").on(t.importId),
     index("idx_records_campaign").on(t.campaignId),
     index("idx_records_product_week").on(t.productId, t.weekId),
-  ],
-);
-
-export const campaignMappingsTable = pgTable(
-  "campaign_mappings",
-  {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    productId: varchar("product_id").notNull().references(() => productsTable.id, { onDelete: "cascade" }),
-    platform: varchar("platform", { length: 16 }).notNull(),
-    campaignNameRaw: text("campaign_name_raw").notNull(),
-    campaignId: varchar("campaign_id").notNull().references(() => campaignsTable.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("uq_mapping_product_platform_name").on(t.productId, t.platform, t.campaignNameRaw),
-  ],
-);
-
-export const tagCategoriesTable = pgTable(
-  "tag_categories",
-  {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    isSystem: boolean("is_system").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("uq_tag_cat_client_name").on(t.clientId, t.name),
-    index("idx_tag_cat_client").on(t.clientId),
-  ],
-);
-
-export const SYSTEM_PRODUCT_CATEGORY_NAME = "Produto/Empreendimento";
-
-export const tagsTable = pgTable(
-  "tags",
-  {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
-    categoryId: varchar("category_id").notNull().references(() => tagCategoriesTable.id, { onDelete: "restrict" }),
-    value: text("value").notNull(),
-    normalizedValue: text("normalized_value").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("uq_tag_client_cat_norm").on(t.clientId, t.categoryId, t.normalizedValue),
-    index("idx_tags_client").on(t.clientId),
-    index("idx_tags_category").on(t.categoryId),
-  ],
-);
-
-export const campaignTagsTable = pgTable(
-  "campaign_tags",
-  {
-    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    campaignId: varchar("campaign_id").notNull().references(() => campaignsTable.id, { onDelete: "cascade" }),
-    tagId: varchar("tag_id").notNull().references(() => tagsTable.id, { onDelete: "cascade" }),
-    position: integer("position").notNull().default(0),
-    rawValue: text("raw_value").notNull(),
-  },
-  (t) => [
-    uniqueIndex("uq_campaign_tag").on(t.campaignId, t.tagId),
-    index("idx_ct_campaign").on(t.campaignId),
-    index("idx_ct_tag").on(t.tagId),
   ],
 );
 
@@ -202,12 +179,10 @@ export const alertsTable = pgTable(
 
 export type Client = typeof clientsTable.$inferSelect;
 export type Product = typeof productsTable.$inferSelect;
+export type Objective = typeof objectivesTable.$inferSelect;
+export type Vehicle = typeof vehiclesTable.$inferSelect;
 export type Campaign = typeof campaignsTable.$inferSelect;
 export type Week = typeof weeksTable.$inferSelect;
 export type Import = typeof importsTable.$inferSelect;
 export type Record = typeof recordsTable.$inferSelect;
-export type CampaignMapping = typeof campaignMappingsTable.$inferSelect;
-export type Tag = typeof tagsTable.$inferSelect;
-export type TagCategory = typeof tagCategoriesTable.$inferSelect;
-export type CampaignTag = typeof campaignTagsTable.$inferSelect;
 export type Alert = typeof alertsTable.$inferSelect;

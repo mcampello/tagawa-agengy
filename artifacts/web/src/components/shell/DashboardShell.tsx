@@ -1,17 +1,17 @@
 import { useAuth } from "@workspace/replit-auth-web";
 import { Link, useLocation, useRoute } from "wouter";
 import {
-  BarChart3, Users, LogOut, CalendarDays, Megaphone,
+  BarChart3, Users, LogOut, CalendarDays, Megaphone, Target, Settings,
   ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen, X,
 } from "lucide-react";
 import { RightPanelProvider, useRightPanel } from "./RightPanelContext";
 import { Button } from "@/components/ui/button";
 import {
-  useListClients, useListProducts, listWeeks,
-  getListClientsQueryKey, getListProductsQueryKey, getListWeeksQueryKey,
+  useListClients, useListProducts, listWeeks, listCampaigns,
+  getListClientsQueryKey, getListProductsQueryKey, getListWeeksQueryKey, getListCampaignsQueryKey,
 } from "@workspace/api-client-react";
-import type { Client, Product, Week } from "@workspace/api-client-react";
-import { useQueries } from "@tanstack/react-query";
+import type { Client, Product, Week, Campaign } from "@workspace/api-client-react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 // Backend taxonomy: pendente | importada | sem_veiculacao
@@ -35,7 +35,7 @@ function statusLabel(s: string): string {
   return s;
 }
 
-function ClientNode({ client, products, weeksByProduct, activeProductId }: { client: Client; products: Product[]; weeksByProduct: Record<string, Week[]>; activeProductId: string | null }) {
+function ClientNode({ client, products, weeksByProduct, activeProductId, activeClientId }: { client: Client; products: Product[]; weeksByProduct: Record<string, Week[]>; activeProductId: string | null; activeClientId: string | null }) {
   const childProducts = useMemo(() => {
     const list = products.filter((p) => p.clientId === client.id);
     // Sort by criticality (most pendente weeks first), tie-break by name.
@@ -50,7 +50,7 @@ function ClientNode({ client, products, weeksByProduct, activeProductId }: { cli
       return a.name.localeCompare(b.name, "pt-BR");
     });
   }, [products, client.id, weeksByProduct]);
-  const containsActive = childProducts.some((p) => p.id === activeProductId);
+  const containsActive = childProducts.some((p) => p.id === activeProductId) || client.id === activeClientId;
   const [open, setOpen] = useState<boolean>(containsActive);
   const Icon = open ? FolderOpen : Folder;
 
@@ -66,8 +66,17 @@ function ClientNode({ client, products, weeksByProduct, activeProductId }: { cli
         <span className="truncate flex-1 text-left">{client.name}</span>
         <span className="text-[10px] text-[var(--fg-4)] tabular-nums">{childProducts.length}</span>
       </button>
-      {open && childProducts.length > 0 && (
+      {open && (
         <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--stroke-1)] pl-2">
+          <li>
+            <Link
+              href={`/clientes/${client.id}/configuracoes`}
+              className="flex items-center gap-2 px-2 py-1 rounded-md text-xs text-[var(--fg-3)] hover:bg-[var(--elevate-1)]"
+            >
+              <Settings className="w-3 h-3 text-[var(--fg-4)]" />
+              Objetivos & Veículos
+            </Link>
+          </li>
           {childProducts.map((p) => (
             <ProductNode key={p.id} product={p} weeks={weeksByProduct[p.id] ?? []} active={p.id === activeProductId} />
           ))}
@@ -113,14 +122,112 @@ function ProductNode({ product, weeks, active }: { product: Product; weeks: Week
           )}
         </span>
       </Link>
-      {active && sortedWeeks.length > 0 && (
-        <ul className="ml-3 mt-1 space-y-0.5">
-          {sortedWeeks.slice(0, 6).map((w) => (
-            <li key={w.id} className="flex items-center gap-2 px-2 py-0.5 text-xs text-[var(--fg-3)]">
-              <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0" style={{ background: STATUS_COLOR[w.status] ?? "var(--fg-4)" }} title={statusLabel(w.status)} />
-              <span className="tabular-nums">S{w.isoWeek}/{String(w.year).slice(-2)}</span>
-              <span className="text-[var(--fg-4)] truncate">{statusLabel(w.status)}</span>
-            </li>
+      {active && (
+        <>
+          {sortedWeeks.length > 0 && (
+            <ul className="ml-3 mt-1 space-y-0.5">
+              {sortedWeeks.slice(0, 4).map((w) => (
+                <li key={w.id} className="flex items-center gap-2 px-2 py-0.5 text-xs text-[var(--fg-3)]">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0" style={{ background: STATUS_COLOR[w.status] ?? "var(--fg-4)" }} title={statusLabel(w.status)} />
+                  <span className="tabular-nums">S{w.isoWeek}/{String(w.year).slice(-2)}</span>
+                  <span className="text-[var(--fg-4)] truncate">{statusLabel(w.status)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <CampaignTree productId={product.id} />
+        </>
+      )}
+    </li>
+  );
+}
+
+function CampaignTree({ productId }: { productId: string }) {
+  const { data: campaigns } = useQuery<Campaign[]>({
+    queryKey: getListCampaignsQueryKey({ productId }),
+    queryFn: () => listCampaigns({ productId }),
+    staleTime: 30_000,
+  });
+  const grouped = useMemo(() => {
+    const map = new Map<string, { objectiveName: string; vehicles: Map<string, { vehicleName: string; campaigns: Campaign[] }> }>();
+    for (const c of campaigns ?? []) {
+      const oKey = c.objectiveId;
+      const oName = c.objectiveName ?? "Sem objetivo";
+      let g = map.get(oKey);
+      if (!g) { g = { objectiveName: oName, vehicles: new Map() }; map.set(oKey, g); }
+      const vKey = c.vehicleId;
+      const vName = c.vehicleName ?? "Sem veículo";
+      let vg = g.vehicles.get(vKey);
+      if (!vg) { vg = { vehicleName: vName, campaigns: [] }; g.vehicles.set(vKey, vg); }
+      vg.campaigns.push(c);
+    }
+    return Array.from(map.entries()).map(([id, g]) => ({
+      id, name: g.objectiveName,
+      vehicles: Array.from(g.vehicles.entries()).map(([vid, vg]) => ({
+        id: vid, name: vg.vehicleName,
+        campaigns: vg.campaigns.slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+      })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+    })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }, [campaigns]);
+  if (!campaigns || campaigns.length === 0) return null;
+  return (
+    <div className="ml-3 mt-1 border-l border-[var(--stroke-1)] pl-2 text-[11px] text-[var(--fg-3)] space-y-0.5">
+      <Link
+        href={`/produtos/${productId}/campanhas`}
+        className="flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--elevate-1)] text-[var(--fg-4)] uppercase tracking-wider text-[10px]"
+      >
+        <Megaphone className="w-3 h-3" /> Hierarquia ({campaigns.length})
+      </Link>
+      {grouped.map((o) => (
+        <ObjectiveBranch key={o.id} objective={o} />
+      ))}
+    </div>
+  );
+}
+
+function ObjectiveBranch({ objective }: { objective: { id: string; name: string; vehicles: { id: string; name: string; campaigns: Campaign[] }[] } }) {
+  const [open, setOpen] = useState(false);
+  const total = objective.vehicles.reduce((acc, v) => acc + v.campaigns.length, 0);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-1 px-2 py-1 rounded-md hover:bg-[var(--elevate-1)] text-left"
+      >
+        {open ? <ChevronDown className="w-3 h-3 text-[var(--fg-4)]" /> : <ChevronRight className="w-3 h-3 text-[var(--fg-4)]" />}
+        <Target className="w-3 h-3 text-[var(--fg-3)]" />
+        <span className="truncate flex-1">{objective.name}</span>
+        <span className="text-[10px] tabular-nums text-[var(--fg-4)]">{total}</span>
+      </button>
+      {open && (
+        <ul className="ml-3 space-y-0.5">
+          {objective.vehicles.map((v) => (
+            <VehicleBranch key={v.id} vehicle={v} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function VehicleBranch({ vehicle }: { vehicle: { id: string; name: string; campaigns: Campaign[] } }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-[var(--elevate-1)] text-left"
+      >
+        {open ? <ChevronDown className="w-3 h-3 text-[var(--fg-4)]" /> : <ChevronRight className="w-3 h-3 text-[var(--fg-4)]" />}
+        <span className="truncate flex-1">{vehicle.name}</span>
+        <span className="text-[10px] tabular-nums text-[var(--fg-4)]">{vehicle.campaigns.length}</span>
+      </button>
+      {open && (
+        <ul className="ml-4 space-y-0.5">
+          {vehicle.campaigns.map((c) => (
+            <li key={c.id} className="px-2 py-0.5 text-[var(--fg-3)] truncate" title={c.name}>· {c.name}</li>
           ))}
         </ul>
       )}
@@ -141,6 +248,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [matchProduct, productParams] = useRoute("/produtos/:productId/*?");
   const productId = matchProduct && productParams ? productParams.productId : null;
+  const [matchClient, clientParams] = useRoute("/clientes/:clientId/*?");
+  const clientIdActive = matchClient && clientParams ? clientParams.clientId : null;
 
   const { entry: rightEntry, close: closeRight, isOpen: rightOpen } = useRightPanel();
 
@@ -256,7 +365,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               ) : (
                 <ul className="space-y-0.5">
                   {sortedClients.map((c) => (
-                    <ClientNode key={c.id} client={c} products={products} weeksByProduct={weeksByProduct} activeProductId={productId} />
+                    <ClientNode key={c.id} client={c} products={products} weeksByProduct={weeksByProduct} activeProductId={productId} activeClientId={clientIdActive} />
                   ))}
                 </ul>
               )}

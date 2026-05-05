@@ -14,6 +14,7 @@ import ProductDashboard from "./pages/product-dashboard";
 import ClientImport from "./pages/client-import";
 import ProductWeeks from "./pages/product-weeks";
 import ProductCampaigns from "./pages/product-campaigns";
+import ClientConfig from "./pages/client-config";
 
 import { DashboardShell } from "./components/shell/DashboardShell";
 import { Loader2 } from "lucide-react";
@@ -46,6 +47,7 @@ function Router() {
               <Route path="/" component={Overview} />
               <Route path="/clientes" component={Clients} />
               <Route path="/clientes/:clientId/produtos" component={Products} />
+              <Route path="/clientes/:clientId/configuracoes" component={ClientConfig} />
               <Route path="/clientes/:clientId/importar" component={ClientImport} />
               <Route path="/produtos/:productId" component={ProductDashboard} />
               <Route path="/produtos/:productId/importar">
