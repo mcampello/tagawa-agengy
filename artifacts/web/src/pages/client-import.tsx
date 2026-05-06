@@ -18,7 +18,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ArrowLeft, Upload, ChevronRight, CheckCircle2, AlertTriangle, Link2 } from "lucide-react";
+import { Loader2, ArrowLeft, Upload, ChevronRight, CheckCircle2, AlertTriangle, Link2, Plus } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { createProduct, createObjective, createVehicle } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 
 const PLATFORMS: Platform[] = ["google", "meta", "tiktok"];
@@ -119,6 +121,57 @@ export default function ClientImport() {
   const [manualMonthWeek, setManualMonthWeek] = useState<string>("");
   const [manualYear, setManualYear] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [quickCreate, setQuickCreate] = useState<
+    | { kind: "product" | "objective" | "vehicle"; rowIndex: number; name: string; busy: boolean }
+    | null
+  >(null);
+
+  const openQuickCreate = (kind: "product" | "objective" | "vehicle", rowIndex: number) => {
+    setQuickCreate({ kind, rowIndex, name: "", busy: false });
+  };
+
+  const submitQuickCreate = async () => {
+    if (!quickCreate || !preview) return;
+    const name = quickCreate.name.trim();
+    if (!name) return;
+    setQuickCreate({ ...quickCreate, busy: true });
+    try {
+      if (quickCreate.kind === "product") {
+        const created = await createProduct({ clientId, name });
+        setPreview({
+          ...preview,
+          existingProducts: [...preview.existingProducts, { id: created.id, name: created.name }],
+        });
+        updateRow(quickCreate.rowIndex, { productId: created.id });
+      } else if (quickCreate.kind === "objective") {
+        const created = await createObjective({ name });
+        setPreview({
+          ...preview,
+          existingObjectives: [
+            ...preview.existingObjectives,
+            { id: created.id, name: created.name, isArchived: false, sortOrder: created.sortOrder, color: created.color ?? null, usageCount: 0, createdAt: created.createdAt ?? new Date() },
+          ],
+        });
+        updateRow(quickCreate.rowIndex, { objectiveId: created.id });
+      } else {
+        const created = await createVehicle({ name });
+        setPreview({
+          ...preview,
+          existingVehicles: [
+            ...preview.existingVehicles,
+            { id: created.id, name: created.name, isArchived: false, sortOrder: created.sortOrder, color: created.color ?? null, usageCount: 0, createdAt: created.createdAt ?? new Date() },
+          ],
+        });
+        updateRow(quickCreate.rowIndex, { vehicleId: created.id });
+      }
+      toast({ title: "Cadastrado." });
+      setQuickCreate(null);
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : "Erro ao cadastrar.";
+      toast({ title: msg, variant: "destructive" });
+      setQuickCreate({ ...quickCreate, busy: false });
+    }
+  };
 
   useEffect(() => { setStep(1); setPreview(null); setRows([]); setCsvText(""); setCsvFileName(""); }, [clientId]);
 
@@ -516,24 +569,6 @@ export default function ClientImport() {
                           <span className="text-[10px] text-[var(--fg-4)] font-mono">ID: {c.platformCampaignId}</span>
                         )}
                       </div>
-                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-xs max-w-md">
-                        <div className="flex flex-col">
-                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Invest.</span>
-                          <span className="tabular-nums font-medium text-[var(--fg-1)]">{fmtCurrencyBRL(c.metrics.spend)}</span>
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Impr.</span>
-                          <span className="tabular-nums text-[var(--fg-2)]">{fmtNumber(c.metrics.impressions)}</span>
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Cliques</span>
-                          <span className="tabular-nums text-[var(--fg-2)]">{fmtNumber(c.metrics.clicks)}</span>
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Conv.</span>
-                          <span className="tabular-nums text-[var(--fg-2)]">{fmtNumber(Math.round(c.metrics.conversions))}</span>
-                        </div>
-                      </div>
                     </div>
                     <label className="flex items-center gap-2 text-xs text-[var(--fg-3)] shrink-0">
                       <input type="checkbox" checked={r.ignored} onChange={(e) => updateRow(i, { ignored: e.target.checked })} />
@@ -552,7 +587,17 @@ export default function ClientImport() {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div className="space-y-1">
-                          <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Produto</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Produto</label>
+                            <button
+                              type="button"
+                              onClick={() => openQuickCreate("product", i)}
+                              className="text-[var(--fg-3)] hover:text-[var(--tg-red)] transition-colors"
+                              title="Cadastrar novo produto"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
                           <Select value={r.productId} onValueChange={(v) => updateRow(i, { productId: v })}>
                             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione…" /></SelectTrigger>
                             <SelectContent>
@@ -561,7 +606,17 @@ export default function ClientImport() {
                           </Select>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Objetivo</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Objetivo</label>
+                            <button
+                              type="button"
+                              onClick={() => openQuickCreate("objective", i)}
+                              className="text-[var(--fg-3)] hover:text-[var(--tg-red)] transition-colors"
+                              title="Cadastrar novo objetivo"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
                           <Select value={r.objectiveId} onValueChange={(v) => updateRow(i, { objectiveId: v })}>
                             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione…" /></SelectTrigger>
                             <SelectContent>
@@ -570,7 +625,17 @@ export default function ClientImport() {
                           </Select>
                         </div>
                         <div className="space-y-1">
-                          <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Veículo</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Veículo</label>
+                            <button
+                              type="button"
+                              onClick={() => openQuickCreate("vehicle", i)}
+                              className="text-[var(--fg-3)] hover:text-[var(--tg-red)] transition-colors"
+                              title="Cadastrar novo veículo"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
                           <Select value={r.vehicleId} onValueChange={(v) => updateRow(i, { vehicleId: v })}>
                             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione…" /></SelectTrigger>
                             <SelectContent>
@@ -603,6 +668,48 @@ export default function ClientImport() {
           </div>
         </section>
       )}
+
+      <Dialog open={!!quickCreate} onOpenChange={(open) => { if (!open) setQuickCreate(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {quickCreate?.kind === "product" && "Cadastrar produto"}
+              {quickCreate?.kind === "objective" && "Cadastrar objetivo"}
+              {quickCreate?.kind === "vehicle" && "Cadastrar veículo"}
+            </DialogTitle>
+            <DialogDescription>
+              {quickCreate?.kind === "product"
+                ? `Será criado para ${client?.name ?? "este cliente"} e selecionado nesta linha.`
+                : "Será adicionado à lista global da sua conta e selecionado nesta linha."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="text-xs uppercase tracking-wider text-[var(--fg-4)]">Nome</label>
+            <Input
+              autoFocus
+              value={quickCreate?.name ?? ""}
+              onChange={(e) => quickCreate && setQuickCreate({ ...quickCreate, name: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submitQuickCreate(); } }}
+              placeholder={
+                quickCreate?.kind === "product" ? "Ex.: Reserva São Caetano Gran Resort"
+                : quickCreate?.kind === "objective" ? "Ex.: Geração de leads"
+                : "Ex.: Meta · Lead Form"
+              }
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setQuickCreate(null)} disabled={!!quickCreate?.busy}>Cancelar</Button>
+            <Button
+              onClick={submitQuickCreate}
+              disabled={!quickCreate?.name?.trim() || !!quickCreate?.busy}
+              className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white gap-2"
+            >
+              {quickCreate?.busy && <Loader2 className="w-4 h-4 animate-spin" />}
+              Cadastrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Step 3: Conflict resolution */}
       {step === 3 && (
