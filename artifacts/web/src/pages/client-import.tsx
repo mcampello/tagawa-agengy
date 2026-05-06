@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, type ReactNode } from "react";
 import { useRoute, Link, useLocation } from "wouter";
 import {
   useListClients,
@@ -407,11 +407,74 @@ export default function ClientImport() {
             </div>
           )}
 
-          {preview.warnings.length > 0 && (
-            <ul className="text-xs text-[var(--fg-3)] space-y-1 list-disc pl-4">
-              {preview.warnings.map((w, i) => (<li key={i}>{w}</li>))}
-            </ul>
-          )}
+          {(() => {
+            const missingIdCount = rows
+              .filter((r, i) => r && !r.ignored && !preview.campaigns[i]?.platformCampaignId).length;
+            const noProducts = preview.existingProducts.length === 0;
+            const noObjOrVeh = preview.existingObjectives.length === 0 || preview.existingVehicles.length === 0;
+            const blockers: { title: string; body: ReactNode }[] = [];
+            if (noProducts) {
+              blockers.push({
+                title: "Cliente sem produtos",
+                body: (<>Cadastre um produto antes de importar. <Link className="underline font-medium" href={`/clientes/${clientId}/produtos`}>Cadastrar produto</Link>.</>),
+              });
+            }
+            if (missingIdCount > 0) {
+              blockers.push({
+                title: `${missingIdCount} linha(s) sem ID nativo da plataforma`,
+                body: (<>Essas linhas não podem ser importadas. Marque-as como ignoradas, ou reexporte o relatório incluindo a coluna de ID (“ID da campanha” no Meta, “Campaign ID” no Google).</>),
+              });
+            }
+            const warns: { title: string; body: ReactNode }[] = [];
+            if (noObjOrVeh) {
+              warns.push({
+                title: "Faltam objetivos ou veículos",
+                body: (<>Cadastre as listas globais de objetivos e veículos para vincular as campanhas. <Link className="underline font-medium" href={`/clientes/${clientId}/configuracoes`}>Configurar agora</Link>.</>),
+              });
+            }
+            for (const w of preview.warnings) warns.push({ title: w, body: null });
+            if (blockers.length === 0 && warns.length === 0) return null;
+            return (
+              <div className="space-y-2">
+                {blockers.length > 0 && (
+                  <div className="rounded-lg border border-[var(--tg-red)] bg-[var(--tg-red-wash)] p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <AlertTriangle className="w-4 h-4 text-[var(--tg-red-deep)]" />
+                      <p className="text-sm font-semibold text-[var(--tg-red-deep)]">
+                        {blockers.length === 1 ? "1 bloqueio" : `${blockers.length} bloqueios`} para importar
+                      </p>
+                    </div>
+                    <ul className="space-y-2 pl-6">
+                      {blockers.map((b, i) => (
+                        <li key={i} className="text-sm text-[var(--tg-red-deep)] list-disc">
+                          <span className="font-medium">{b.title}.</span>{" "}
+                          <span className="text-[var(--fg-2)]">{b.body}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {warns.length > 0 && (
+                  <div className="rounded-lg border border-[var(--tg-accent-gold)] bg-[var(--bg-2)] p-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <AlertTriangle className="w-4 h-4 text-[var(--tg-accent-gold)]" />
+                      <p className="text-sm font-semibold text-[var(--fg-1)]">
+                        {warns.length === 1 ? "1 aviso" : `${warns.length} avisos`}
+                      </p>
+                    </div>
+                    <ul className="space-y-1.5 pl-6">
+                      {warns.map((w, i) => (
+                        <li key={i} className="text-sm text-[var(--fg-2)] list-disc">
+                          <span className="font-medium text-[var(--fg-1)]">{w.title}.</span>
+                          {w.body ? <> <span>{w.body}</span></> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-[var(--fg-3)]">
@@ -437,15 +500,15 @@ export default function ClientImport() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-medium text-sm text-[var(--fg-1)]">{c.campaignNameRaw}</span>
                         {auto ? (
-                          <Badge variant="outline" className="text-[10px] border-[var(--tg-accent-matcha)] text-[var(--tg-accent-matcha)]">
+                          <Badge className="text-[10px] border-transparent bg-[color-mix(in_srgb,var(--tg-accent-matcha)_15%,transparent)] text-[var(--tg-accent-matcha)]">
                             <CheckCircle2 className="w-3 h-3 mr-1" />Vinculação automática
                           </Badge>
                         ) : c.platformCampaignId ? (
-                          <Badge variant="outline" className="text-[10px] border-[var(--tg-accent-gold)] text-[var(--tg-accent-gold)]">
+                          <Badge className="text-[10px] border-transparent bg-[color-mix(in_srgb,var(--tg-accent-gold)_15%,transparent)] text-[var(--tg-accent-gold)]">
                             <Link2 className="w-3 h-3 mr-1" />Nova campanha
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] border-[var(--tg-red)] text-[var(--tg-red)]">
+                          <Badge className="text-[10px] border-[var(--tg-red)] bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]">
                             <AlertTriangle className="w-3 h-3 mr-1" />Sem ID nativo
                           </Badge>
                         )}
@@ -453,11 +516,23 @@ export default function ClientImport() {
                           <span className="text-[10px] text-[var(--fg-4)] font-mono">ID: {c.platformCampaignId}</span>
                         )}
                       </div>
-                      <div className="mt-1 text-xs text-[var(--fg-3)] flex gap-3 flex-wrap">
-                        <span>Invest.: <span className="tabular-nums font-medium text-[var(--fg-2)]">{fmtCurrencyBRL(c.metrics.spend)}</span></span>
-                        <span>Impr.: <span className="tabular-nums">{fmtNumber(c.metrics.impressions)}</span></span>
-                        <span>Cliques: <span className="tabular-nums">{fmtNumber(c.metrics.clicks)}</span></span>
-                        <span>Conv.: <span className="tabular-nums">{fmtNumber(Math.round(c.metrics.conversions))}</span></span>
+                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-xs max-w-md">
+                        <div className="flex flex-col">
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Invest.</span>
+                          <span className="tabular-nums font-medium text-[var(--fg-1)]">{fmtCurrencyBRL(c.metrics.spend)}</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Impr.</span>
+                          <span className="tabular-nums text-[var(--fg-2)]">{fmtNumber(c.metrics.impressions)}</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Cliques</span>
+                          <span className="tabular-nums text-[var(--fg-2)]">{fmtNumber(c.metrics.clicks)}</span>
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Conv.</span>
+                          <span className="tabular-nums text-[var(--fg-2)]">{fmtNumber(Math.round(c.metrics.conversions))}</span>
+                        </div>
                       </div>
                     </div>
                     <label className="flex items-center gap-2 text-xs text-[var(--fg-3)] shrink-0">
@@ -515,33 +590,6 @@ export default function ClientImport() {
             })}
           </div>
 
-          {preview.existingProducts.length === 0 && (
-            <div className="rounded-md border border-[var(--tg-red)] bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] text-xs p-3">
-              Este cliente não tem produtos cadastrados. <Link className="underline" href={`/clientes/${clientId}/produtos`}>Cadastre um produto</Link> para prosseguir.
-            </div>
-          )}
-          {(preview.existingObjectives.length === 0 || preview.existingVehicles.length === 0) && (
-            <div className="rounded-md border border-[var(--tg-accent-gold)] bg-[var(--bg-2)] text-xs p-3">
-              Faltam objetivos ou veículos para este cliente. <Link className="underline text-[var(--tg-red)]" href={`/clientes/${clientId}/configuracoes`}>Configure aqui</Link>.
-            </div>
-          )}
-
-          {(() => {
-            const missingIdRows = rows
-              .map((r, i) => ({ r, i }))
-              .filter(({ r, i }) => r && !r.ignored && !preview.campaigns[i]?.platformCampaignId);
-            if (missingIdRows.length === 0) return null;
-            return (
-              <div className="rounded-md border border-[var(--tg-red)] bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] text-xs p-3 space-y-1">
-                <p className="font-medium">
-                  {missingIdRows.length} linha(s) sem ID nativo da plataforma — não podem ser importadas.
-                </p>
-                <p>
-                  Marque essas linhas como ignoradas, ou reexporte o relatório incluindo a coluna de ID da campanha (ex.: “ID da campanha” no Meta, “Campaign ID” no Google).
-                </p>
-              </div>
-            );
-          })()}
           <div className="flex items-center justify-between gap-3">
             <Button variant="ghost" onClick={() => setStep(1)}>Voltar</Button>
             <Button
