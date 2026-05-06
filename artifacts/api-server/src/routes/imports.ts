@@ -76,12 +76,12 @@ router.post("/imports/preview", async (req: Request, res: Response) => {
   const objectives = await db
     .select()
     .from(objectivesTable)
-    .where(eq(objectivesTable.clientId, body.clientId));
+    .where(eq(objectivesTable.userId, req.user!.id));
 
   const vehicles = await db
     .select()
     .from(vehiclesTable)
-    .where(eq(vehiclesTable.clientId, body.clientId));
+    .where(eq(vehiclesTable.userId, req.user!.id));
 
   // Index existing (non-archived) campaigns for this client by (platform, platformCampaignId).
   const existingCampaigns = await db
@@ -260,7 +260,7 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
       const owned = await tx
         .select({ id: objectivesTable.id, isArchived: objectivesTable.isArchived })
         .from(objectivesTable)
-        .where(and(eq(objectivesTable.clientId, body.clientId), inArray(objectivesTable.id, Array.from(newObjectiveIds))));
+        .where(and(eq(objectivesTable.userId, req.user!.id), inArray(objectivesTable.id, Array.from(newObjectiveIds))));
       const ownedMap = new Map(owned.map((o) => [o.id, o.isArchived]));
       for (const id of newObjectiveIds) {
         if (!ownedMap.has(id)) throw new Error(`FORBIDDEN_OBJECTIVE:${id}`);
@@ -271,7 +271,7 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
       const owned = await tx
         .select({ id: vehiclesTable.id, isArchived: vehiclesTable.isArchived })
         .from(vehiclesTable)
-        .where(and(eq(vehiclesTable.clientId, body.clientId), inArray(vehiclesTable.id, Array.from(newVehicleIds))));
+        .where(and(eq(vehiclesTable.userId, req.user!.id), inArray(vehiclesTable.id, Array.from(newVehicleIds))));
       const ownedMap = new Map(owned.map((o) => [o.id, o.isArchived]));
       for (const id of newVehicleIds) {
         if (!ownedMap.has(id)) throw new Error(`FORBIDDEN_VEHICLE:${id}`);
@@ -513,11 +513,11 @@ router.use((err: unknown, _req: Request, res: Response, next: (e?: unknown) => v
       return;
     }
     if (err.message.startsWith("FORBIDDEN_OBJECTIVE:")) {
-      res.status(403).json({ error: "Forbidden", message: "Objetivo vinculado não pertence ao cliente." });
+      res.status(403).json({ error: "Forbidden", message: "Objetivo vinculado não pertence à conta." });
       return;
     }
     if (err.message.startsWith("FORBIDDEN_VEHICLE:")) {
-      res.status(403).json({ error: "Forbidden", message: "Veículo vinculado não pertence ao cliente." });
+      res.status(403).json({ error: "Forbidden", message: "Veículo vinculado não pertence à conta." });
       return;
     }
     if (err.message.startsWith("ARCHIVED_OBJECTIVE:")) {

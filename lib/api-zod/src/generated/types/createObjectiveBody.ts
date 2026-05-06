@@ -7,7 +7,6 @@
  */
 
 export interface CreateObjectiveBody {
-  clientId: string;
   /** @minLength 1 */
   name: string;
 }

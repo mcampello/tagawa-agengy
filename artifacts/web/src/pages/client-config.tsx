@@ -83,12 +83,12 @@ export default function ClientConfig() {
       <div>
         <h1 className="font-serif text-3xl tracking-tight text-[var(--tg-ink)]">Configurações</h1>
         <p className="text-sm text-[var(--fg-3)] mt-1">
-          Gerencie objetivos e veículos de {client.name}. Arraste para reordenar e clique no ponto colorido para definir uma cor — usados nas badges das campanhas e na árvore lateral.
+          Objetivos e veículos da sua conta — valem para todos os seus clientes. Alterações aqui aparecem imediatamente em {client.name} e em qualquer outro cliente. Arraste para reordenar e clique no ponto colorido para definir uma cor.
         </p>
       </div>
 
-      <ObjectivesCard clientId={clientId} />
-      <VehiclesCard clientId={clientId} />
+      <ObjectivesCard />
+      <VehiclesCard />
     </div>
   );
 }
@@ -324,15 +324,15 @@ function useToastWithFallback() {
   return toast;
 }
 
-function ObjectivesCard({ clientId }: { clientId: string }) {
-  const { data: objectives, isLoading } = useListObjectives({ clientId });
+function ObjectivesCard() {
+  const { data: objectives, isLoading } = useListObjectives();
   const queryClient = useQueryClient();
   const toast = useToastWithFallback();
   const create = useCreateObjective();
   const update = useUpdateObjective();
   const remove = useDeleteObjective();
   const reorder = useReorderObjectives();
-  const queryKey = useMemo(() => getListObjectivesQueryKey({ clientId }), [clientId]);
+  const queryKey = useMemo(() => getListObjectivesQueryKey(), []);
   const invalidate = () => queryClient.invalidateQueries({ queryKey });
 
   const list: Objective[] | undefined = objectives;
@@ -340,7 +340,7 @@ function ObjectivesCard({ clientId }: { clientId: string }) {
   return (
     <ManagedList
       title="Objetivos"
-      helperText="Ex: Geração de leads, Awareness, Vendas. Arraste pelo punho à esquerda para reordenar."
+      helperText="Listas globais da conta. Ex: Geração de leads, Awareness, Vendas. Arraste pelo punho à esquerda para reordenar."
       items={list}
       isLoading={isLoading}
       isCreating={create.isPending}
@@ -349,7 +349,7 @@ function ObjectivesCard({ clientId }: { clientId: string }) {
       emptyText="Nenhum objetivo cadastrado."
       onCreate={async (name) => {
         try {
-          await create.mutateAsync({ data: { clientId, name } });
+          await create.mutateAsync({ data: { name } });
           toast({ title: "Objetivo criado" });
           invalidate();
         } catch {
@@ -397,7 +397,7 @@ function ObjectivesCard({ clientId }: { clientId: string }) {
       }}
       onReorder={async (orderedIds) => {
         try {
-          await reorder.mutateAsync({ data: { clientId, ids: orderedIds } });
+          await reorder.mutateAsync({ data: { ids: orderedIds } });
           invalidate();
         } catch {
           toast({ title: "Falha ao reordenar", variant: "destructive" });
@@ -408,21 +408,21 @@ function ObjectivesCard({ clientId }: { clientId: string }) {
   );
 }
 
-function VehiclesCard({ clientId }: { clientId: string }) {
-  const { data: vehicles, isLoading } = useListVehicles({ clientId });
+function VehiclesCard() {
+  const { data: vehicles, isLoading } = useListVehicles();
   const queryClient = useQueryClient();
   const toast = useToastWithFallback();
   const create = useCreateVehicle();
   const update = useUpdateVehicle();
   const remove = useDeleteVehicle();
   const reorder = useReorderVehicles();
-  const queryKey = useMemo(() => getListVehiclesQueryKey({ clientId }), [clientId]);
+  const queryKey = useMemo(() => getListVehiclesQueryKey(), []);
   const invalidate = () => queryClient.invalidateQueries({ queryKey });
 
   return (
     <ManagedList
       title="Veículos"
-      helperText="Ex: Google Search, Meta, YouTube. Arraste pelo punho à esquerda para reordenar."
+      helperText="Listas globais da conta. Ex: Google Search, Meta, YouTube. Arraste pelo punho à esquerda para reordenar."
       items={vehicles}
       isLoading={isLoading}
       isCreating={create.isPending}
@@ -431,7 +431,7 @@ function VehiclesCard({ clientId }: { clientId: string }) {
       emptyText="Nenhum veículo cadastrado."
       onCreate={async (name) => {
         try {
-          await create.mutateAsync({ data: { clientId, name } });
+          await create.mutateAsync({ data: { name } });
           toast({ title: "Veículo criado" });
           invalidate();
         } catch {
@@ -479,7 +479,7 @@ function VehiclesCard({ clientId }: { clientId: string }) {
       }}
       onReorder={async (orderedIds) => {
         try {
-          await reorder.mutateAsync({ data: { clientId, ids: orderedIds } });
+          await reorder.mutateAsync({ data: { ids: orderedIds } });
           invalidate();
         } catch {
           toast({ title: "Falha ao reordenar", variant: "destructive" });

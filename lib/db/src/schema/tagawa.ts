@@ -40,7 +40,7 @@ export const objectivesTable = pgTable(
   "objectives",
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
+    userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     isArchived: boolean("is_archived").notNull().default(false),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -48,8 +48,8 @@ export const objectivesTable = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("uq_objectives_client_name").on(t.clientId, t.name),
-    index("idx_objectives_client").on(t.clientId),
+    uniqueIndex("uq_objectives_user_name").on(t.userId, t.name),
+    index("idx_objectives_user").on(t.userId),
   ],
 );
 
@@ -57,7 +57,7 @@ export const vehiclesTable = pgTable(
   "vehicles",
   {
     id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-    clientId: varchar("client_id").notNull().references(() => clientsTable.id, { onDelete: "cascade" }),
+    userId: varchar("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     isArchived: boolean("is_archived").notNull().default(false),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -65,8 +65,8 @@ export const vehiclesTable = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("uq_vehicles_client_name").on(t.clientId, t.name),
-    index("idx_vehicles_client").on(t.clientId),
+    uniqueIndex("uq_vehicles_user_name").on(t.userId, t.name),
+    index("idx_vehicles_user").on(t.userId),
   ],
 );
 

@@ -20,11 +20,11 @@ clients → (objectives, vehicles, products, campaigns) ; products → (campaign
 The `campaigns` table is uniquely indexed on `(clientId, platform, platformCampaignId)` — the native ID lives at the *client* level so the same product can be re-pointed under another campaign without losing its imports. Campaigns are soft-archived via `isArchived` (PATCH `/campaigns/:id { isArchived: true }`); imports.preview ignores archived rows when matching CSV IDs. Records `campaignId` is `ON DELETE SET NULL` so historical imports survive campaign edits.
 
 ## Hierarchy & taxonomy
-**Cliente → Produto → Objetivo → Veículo → Campanha** is the explicit, manually-curated structure. There is **no tag inference**. Each client has its own list of objectives (e.g. *Geração de leads*, *Awareness*) and vehicles (e.g. *Google Search*, *Meta*, *YouTube*) managed at `/clientes/:id/configuracoes`. Every campaign carries `platformCampaignId` (the native Meta/Google/TikTok ID) so CSV rows are matched 1:1 by ID rather than by fuzzy name parsing.
+**Cliente → Produto → Objetivo → Veículo → Campanha** is the explicit, manually-curated structure. There is **no tag inference**. **Objetivos and Veículos are GLOBAL per user account** (FK `user_id`, unique `(user_id, name)`) — every client of the same user shares the same lists. They are managed from any client's `/clientes/:id/configuracoes` page (changes appear under all clients). Lists start empty (no defaults seeded). Every campaign carries `platformCampaignId` (the native Meta/Google/TikTok ID) so CSV rows are matched 1:1 by ID rather than by fuzzy name parsing.
 
 ## Backend
 - Replit Auth-protected REST under `/api/*` (cookieParser + authMiddleware + CORS credentials).
-- Routes: clients, products, **objectives** (per-client CRUD; 409 on delete-in-use), **vehicles** (idem), campaigns (require objectiveId + vehicleId + platformCampaignId), weeks (with status updates), imports (transactional preview + confirm with overwrite + per-binding existing-campaign-or-new-campaign resolution; matches incoming rows by platformCampaignId), performance (KPIs with WoW skipping `sem_veiculacao`, platform breakdown, timeseries, campaign rows joined with objective + vehicle names), alerts (GET/POST = replace), insights (auto + chat with 10/hr per-user rate limit), overview.
+- Routes: clients, products, **objectives** (per-USER CRUD, no clientId; 409 on delete-in-use), **vehicles** (idem), campaigns (require objectiveId + vehicleId + platformCampaignId), weeks (with status updates), imports (transactional preview + confirm with overwrite + per-binding existing-campaign-or-new-campaign resolution; matches incoming rows by platformCampaignId), performance (KPIs with WoW skipping `sem_veiculacao`, platform breakdown, timeseries, campaign rows joined with objective + vehicle names), alerts (GET/POST = replace), insights (auto + chat with 10/hr per-user rate limit), overview.
 - Insights call `claude-sonnet-4-5` with a sóbrio pt-BR system prompt; auto returns parsed JSON insights, chat returns plain text.
 
 ## Frontend
@@ -44,7 +44,7 @@ The `campaigns` table is uniquely indexed on `(clientId, platform, platformCampa
 - `lib/api-zod/src/index.ts` re-exports zod schemas via `export *` and explicitly aliases generated types to avoid name collisions.
 - CSS `@import url(...)` for Google Fonts must be at the top of `index.css` (CSS-spec ordering).
 - Vite dev server reads `PORT` from env. Web artifact runs on local port 22333.
-- Post-merge script (`scripts/wipe-and-seed.mjs`) installs deps, runs `db push`, then on first run TRUNCATEs campaigns/products/imports/weeks/records/alerts (preserving clients + users) and seeds default Objetivos (`Geração de leads`, `Awareness`) and Veículos (`Google Search`, `Meta`, `YouTube`) per existing client.
+- Post-merge: `scripts/post-merge.sh` runs `pnpm install`, then `scripts/wipe-and-seed.mjs` (idempotent migration that converts legacy per-client objectives/vehicles to per-user, deduplicates by `(user_id, lower(trim(name)))`, repoints `campaigns.objective_id`/`vehicle_id` to surviving rows, drops legacy `client_id` columns/indexes, adds the new FK + unique index), then `pnpm --filter db push`. **No defaults are seeded** — accounts start with empty objective/vehicle lists.
 
 ## Workflows
 - `artifacts/api-server: API Server` — `pnpm --filter @workspace/api-server run dev` (port 8080).

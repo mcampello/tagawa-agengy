@@ -7,7 +7,6 @@
  */
 
 export interface CreateVehicleBody {
-  clientId: string;
   /** @minLength 1 */
   name: string;
 }

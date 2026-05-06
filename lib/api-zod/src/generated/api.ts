@@ -151,15 +151,10 @@ export const DeleteProductResponse = zod.object({
   ok: zod.boolean(),
 });
 
-export const ListObjectivesQueryParams = zod.object({
-  clientId: zod.coerce.string(),
-});
-
 export const listObjectivesResponseUsageCountMin = 0;
 
 export const ListObjectivesResponseItem = zod.object({
   id: zod.string(),
-  clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
   sortOrder: zod
@@ -180,7 +175,6 @@ export const ListObjectivesResponseItem = zod.object({
 export const ListObjectivesResponse = zod.array(ListObjectivesResponseItem);
 
 export const CreateObjectiveBody = zod.object({
-  clientId: zod.string(),
   name: zod.string().min(1),
 });
 
@@ -188,7 +182,6 @@ export const createObjectiveResponseUsageCountMin = 0;
 
 export const CreateObjectiveResponse = zod.object({
   id: zod.string(),
-  clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
   sortOrder: zod
@@ -224,7 +217,6 @@ export const updateObjectiveResponseUsageCountMin = 0;
 
 export const UpdateObjectiveResponse = zod.object({
   id: zod.string(),
-  clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
   sortOrder: zod
@@ -256,26 +248,20 @@ export const DeleteObjectiveResponse = zod.object({
  */
 export const ReorderObjectivesBody = zod
   .object({
-    clientId: zod.string(),
     ids: zod.array(zod.string()),
   })
   .describe(
-    "Replace ordering for a client. `ids` must contain every owned objective\/vehicle exactly once.",
+    "Replace ordering for the authenticated user's account. `ids` must contain every owned objective\/vehicle exactly once.",
   );
 
 export const ReorderObjectivesResponse = zod.object({
   ok: zod.boolean(),
 });
 
-export const ListVehiclesQueryParams = zod.object({
-  clientId: zod.coerce.string(),
-});
-
 export const listVehiclesResponseUsageCountMin = 0;
 
 export const ListVehiclesResponseItem = zod.object({
   id: zod.string(),
-  clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
   sortOrder: zod
@@ -296,7 +282,6 @@ export const ListVehiclesResponseItem = zod.object({
 export const ListVehiclesResponse = zod.array(ListVehiclesResponseItem);
 
 export const CreateVehicleBody = zod.object({
-  clientId: zod.string(),
   name: zod.string().min(1),
 });
 
@@ -304,7 +289,6 @@ export const createVehicleResponseUsageCountMin = 0;
 
 export const CreateVehicleResponse = zod.object({
   id: zod.string(),
-  clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
   sortOrder: zod
@@ -340,7 +324,6 @@ export const updateVehicleResponseUsageCountMin = 0;
 
 export const UpdateVehicleResponse = zod.object({
   id: zod.string(),
-  clientId: zod.string(),
   name: zod.string(),
   isArchived: zod.boolean(),
   sortOrder: zod
@@ -372,11 +355,10 @@ export const DeleteVehicleResponse = zod.object({
  */
 export const ReorderVehiclesBody = zod
   .object({
-    clientId: zod.string(),
     ids: zod.array(zod.string()),
   })
   .describe(
-    "Replace ordering for a client. `ids` must contain every owned objective\/vehicle exactly once.",
+    "Replace ordering for the authenticated user's account. `ids` must contain every owned objective\/vehicle exactly once.",
   );
 
 export const ReorderVehiclesResponse = zod.object({
@@ -784,7 +766,6 @@ export const PreviewImportResponse = zod.object({
   existingObjectives: zod.array(
     zod.object({
       id: zod.string(),
-      clientId: zod.string(),
       name: zod.string(),
       isArchived: zod.boolean(),
       sortOrder: zod
@@ -806,7 +787,6 @@ export const PreviewImportResponse = zod.object({
   existingVehicles: zod.array(
     zod.object({
       id: zod.string(),
-      clientId: zod.string(),
       name: zod.string(),
       isArchived: zod.boolean(),
       sortOrder: zod

@@ -8,7 +8,6 @@
 
 export interface Objective {
   id: string;
-  clientId: string;
   name: string;
   isArchived: boolean;
   /** Manual sort position; lower values render first. */

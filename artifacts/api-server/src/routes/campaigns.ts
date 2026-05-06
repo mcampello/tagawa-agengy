@@ -27,20 +27,20 @@ async function getProductOwnership(userId: string, productId: string): Promise<{
 
 type Validity = "ok" | "not_found" | "archived";
 
-async function checkObjective(objectiveId: string, clientId: string): Promise<Validity> {
+async function checkObjective(objectiveId: string, userId: string): Promise<Validity> {
   const [row] = await db
     .select({ id: objectivesTable.id, isArchived: objectivesTable.isArchived })
     .from(objectivesTable)
-    .where(and(eq(objectivesTable.id, objectiveId), eq(objectivesTable.clientId, clientId)));
+    .where(and(eq(objectivesTable.id, objectiveId), eq(objectivesTable.userId, userId)));
   if (!row) return "not_found";
   return row.isArchived ? "archived" : "ok";
 }
 
-async function checkVehicle(vehicleId: string, clientId: string): Promise<Validity> {
+async function checkVehicle(vehicleId: string, userId: string): Promise<Validity> {
   const [row] = await db
     .select({ id: vehiclesTable.id, isArchived: vehiclesTable.isArchived })
     .from(vehiclesTable)
-    .where(and(eq(vehiclesTable.id, vehicleId), eq(vehiclesTable.clientId, clientId)));
+    .where(and(eq(vehiclesTable.id, vehicleId), eq(vehiclesTable.userId, userId)));
   if (!row) return "not_found";
   return row.isArchived ? "archived" : "ok";
 }
@@ -92,11 +92,11 @@ router.post("/campaigns", async (req: Request, res: Response) => {
   const body = CreateCampaignBody.parse(req.body);
   const owned = await getProductOwnership(req.user!.id, body.productId);
   if (!owned) { res.status(403).json({ error: "Forbidden" }); return; }
-  const objCheck = await checkObjective(body.objectiveId, owned.clientId);
-  if (objCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Objetivo não pertence ao cliente." }); return; }
+  const objCheck = await checkObjective(body.objectiveId, req.user!.id);
+  if (objCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Objetivo não pertence à conta." }); return; }
   if (objCheck === "archived") { res.status(400).json({ error: "BadRequest", message: "Objetivo arquivado não pode ser usado em novas campanhas." }); return; }
-  const vehCheck = await checkVehicle(body.vehicleId, owned.clientId);
-  if (vehCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Veículo não pertence ao cliente." }); return; }
+  const vehCheck = await checkVehicle(body.vehicleId, req.user!.id);
+  if (vehCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Veículo não pertence à conta." }); return; }
   if (vehCheck === "archived") { res.status(400).json({ error: "BadRequest", message: "Veículo arquivado não pode ser usado em novas campanhas." }); return; }
   try {
     const [inserted] = await db.insert(campaignsTable).values({
@@ -139,13 +139,13 @@ router.patch("/campaigns/:id", async (req: Request, res: Response) => {
   if (!owned) { res.status(403).json({ error: "Forbidden" }); return; }
   const body = UpdateCampaignBody.parse(req.body);
   if (body.objectiveId) {
-    const objCheck = await checkObjective(body.objectiveId, owned.clientId);
-    if (objCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Objetivo não pertence ao cliente." }); return; }
+    const objCheck = await checkObjective(body.objectiveId, req.user!.id);
+    if (objCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Objetivo não pertence à conta." }); return; }
     if (objCheck === "archived") { res.status(400).json({ error: "BadRequest", message: "Objetivo arquivado não pode ser atribuído a uma campanha." }); return; }
   }
   if (body.vehicleId) {
-    const vehCheck = await checkVehicle(body.vehicleId, owned.clientId);
-    if (vehCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Veículo não pertence ao cliente." }); return; }
+    const vehCheck = await checkVehicle(body.vehicleId, req.user!.id);
+    if (vehCheck === "not_found") { res.status(400).json({ error: "BadRequest", message: "Veículo não pertence à conta." }); return; }
     if (vehCheck === "archived") { res.status(400).json({ error: "BadRequest", message: "Veículo arquivado não pode ser atribuído a uma campanha." }); return; }
   }
   if (body.platformCampaignId !== undefined && !body.platformCampaignId.trim()) {

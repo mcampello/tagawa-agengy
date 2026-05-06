@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, objectivesTable, clientsTable, campaignsTable, productsTable } from "@workspace/db";
+import { db, objectivesTable, campaignsTable, productsTable } from "@workspace/db";
 import { CreateObjectiveBody, UpdateObjectiveBody, ReorderObjectivesBody } from "@workspace/api-zod";
 import { and, eq, asc, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -23,33 +23,19 @@ function normalizeColor(value: unknown): ColorUpdate {
 const router: IRouter = Router();
 router.use(requireAuth);
 
-async function userOwnsClient(userId: string, clientId: string): Promise<boolean> {
+async function userOwnsObjective(userId: string, objectiveId: string): Promise<boolean> {
   const [row] = await db
-    .select({ id: clientsTable.id })
-    .from(clientsTable)
-    .where(and(eq(clientsTable.id, clientId), eq(clientsTable.userId, userId)));
+    .select({ id: objectivesTable.id })
+    .from(objectivesTable)
+    .where(and(eq(objectivesTable.id, objectiveId), eq(objectivesTable.userId, userId)));
   return !!row;
 }
 
-async function userOwnsObjective(userId: string, objectiveId: string): Promise<{ clientId: string } | null> {
-  const [row] = await db
-    .select({ clientId: objectivesTable.clientId, uid: clientsTable.userId })
-    .from(objectivesTable)
-    .innerJoin(clientsTable, eq(clientsTable.id, objectivesTable.clientId))
-    .where(eq(objectivesTable.id, objectiveId));
-  if (!row || row.uid !== userId) return null;
-  return { clientId: row.clientId };
-}
-
 router.get("/objectives", async (req: Request, res: Response) => {
-  const clientId = req.query.clientId as string;
-  if (!clientId || !(await userOwnsClient(req.user!.id, clientId))) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
+  const userId = req.user!.id;
   const rows = await db
     .select({
       id: objectivesTable.id,
-      clientId: objectivesTable.clientId,
       name: objectivesTable.name,
       isArchived: objectivesTable.isArchived,
       sortOrder: objectivesTable.sortOrder,
@@ -59,7 +45,7 @@ router.get("/objectives", async (req: Request, res: Response) => {
     })
     .from(objectivesTable)
     .leftJoin(campaignsTable, eq(campaignsTable.objectiveId, objectivesTable.id))
-    .where(eq(objectivesTable.clientId, clientId))
+    .where(eq(objectivesTable.userId, userId))
     .groupBy(objectivesTable.id)
     .orderBy(asc(objectivesTable.sortOrder), asc(objectivesTable.name));
   res.json(rows);
@@ -67,28 +53,26 @@ router.get("/objectives", async (req: Request, res: Response) => {
 
 router.post("/objectives", async (req: Request, res: Response) => {
   const body = CreateObjectiveBody.parse(req.body);
-  if (!(await userOwnsClient(req.user!.id, body.clientId))) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
+  const userId = req.user!.id;
   const name = body.name.trim();
   // New objectives go to the end of the list so the user's existing manual
   // ordering isn't disturbed by inserts.
   const [{ next }] = await db
     .select({ next: sql<number>`COALESCE(MAX(${objectivesTable.sortOrder}), -1) + 1` })
     .from(objectivesTable)
-    .where(eq(objectivesTable.clientId, body.clientId));
+    .where(eq(objectivesTable.userId, userId));
   try {
     const [row] = await db
       .insert(objectivesTable)
-      .values({ clientId: body.clientId, name, sortOrder: Number(next) })
+      .values({ userId, name, sortOrder: Number(next) })
       .returning();
     res.json(row);
   } catch (err: unknown) {
-    if (isUniqueViolation(err, "uq_objectives_client_name")) {
+    if (isUniqueViolation(err, "uq_objectives_user_name")) {
       const [existing] = await db
         .select()
         .from(objectivesTable)
-        .where(and(eq(objectivesTable.clientId, body.clientId), eq(objectivesTable.name, name)));
+        .where(and(eq(objectivesTable.userId, userId), eq(objectivesTable.name, name)));
       res.json(existing);
       return;
     }
@@ -124,15 +108,13 @@ router.patch("/objectives/:id", async (req: Request, res: Response) => {
 
 router.post("/objectives/reorder", async (req: Request, res: Response) => {
   const body = ReorderObjectivesBody.parse(req.body);
-  if (!(await userOwnsClient(req.user!.id, body.clientId))) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
-  // Reorder must include every objective belonging to the client exactly once,
+  const userId = req.user!.id;
+  // Reorder must include every objective belonging to the user exactly once,
   // so we can deterministically rewrite sort_order without leaving stale rows.
   const ownedRows = await db
     .select({ id: objectivesTable.id })
     .from(objectivesTable)
-    .where(eq(objectivesTable.clientId, body.clientId));
+    .where(eq(objectivesTable.userId, userId));
   const ownedIds = new Set(ownedRows.map((r) => r.id));
   const requestedIds = new Set(body.ids);
   if (
@@ -142,7 +124,7 @@ router.post("/objectives/reorder", async (req: Request, res: Response) => {
   ) {
     res.status(400).json({
       error: "BadRequest",
-      message: "Lista de ids inválida: deve conter exatamente uma vez cada objetivo do cliente.",
+      message: "Lista de ids inválida: deve conter exatamente uma vez cada objetivo da conta.",
     });
     return;
   }
@@ -152,7 +134,7 @@ router.post("/objectives/reorder", async (req: Request, res: Response) => {
       await tx
         .update(objectivesTable)
         .set({ sortOrder: i })
-        .where(and(eq(objectivesTable.id, body.ids[i]), eq(objectivesTable.clientId, body.clientId)));
+        .where(and(eq(objectivesTable.id, body.ids[i]), eq(objectivesTable.userId, userId)));
     }
   });
   res.json({ ok: true });

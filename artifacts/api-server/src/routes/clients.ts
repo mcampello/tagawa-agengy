@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, clientsTable, objectivesTable, vehiclesTable } from "@workspace/db";
+import { db, clientsTable } from "@workspace/db";
 import { CreateClientBody } from "@workspace/api-zod";
 import { and, eq, asc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -7,20 +7,6 @@ import { requireAuth } from "../middlewares/requireAuth";
 const router: IRouter = Router();
 
 router.use(requireAuth);
-
-const DEFAULT_OBJECTIVES = ["Geração de leads", "Awareness"];
-const DEFAULT_VEHICLES = ["Google Search", "Meta", "YouTube"];
-
-async function seedDefaults(clientId: string): Promise<void> {
-  await db
-    .insert(objectivesTable)
-    .values(DEFAULT_OBJECTIVES.map((name) => ({ clientId, name })))
-    .onConflictDoNothing();
-  await db
-    .insert(vehiclesTable)
-    .values(DEFAULT_VEHICLES.map((name) => ({ clientId, name })))
-    .onConflictDoNothing();
-}
 
 router.get("/clients", async (req: Request, res: Response) => {
   const rows = await db
@@ -37,7 +23,8 @@ router.post("/clients", async (req: Request, res: Response) => {
     .insert(clientsTable)
     .values({ userId: req.user!.id, name: body.name })
     .returning();
-  await seedDefaults(row.id);
+  // Objetivos e veículos são listas globais da conta (do usuário) e não são
+  // semeadas por cliente — o novo cliente já enxerga as listas existentes.
   res.json(row);
 });
 

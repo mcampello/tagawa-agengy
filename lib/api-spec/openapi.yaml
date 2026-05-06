@@ -184,8 +184,6 @@ paths:
     get:
       operationId: listObjectives
       tags: [objectives]
-      parameters:
-        - { in: query, name: clientId, required: true, schema: { type: string } }
       responses:
         "200":
           description: Objectives for client
@@ -260,8 +258,6 @@ paths:
     get:
       operationId: listVehicles
       tags: [vehicles]
-      parameters:
-        - { in: query, name: clientId, required: true, schema: { type: string } }
       responses:
         "200":
           description: Vehicles for client
@@ -638,21 +634,19 @@ components:
       type: object
       properties:
         id: { type: string }
-        clientId: { type: string }
         name: { type: string }
         isArchived: { type: boolean }
         sortOrder: { type: integer, description: "Manual sort position; lower values render first." }
         color: { type: [string, "null"], description: "Optional hex color (e.g. #B4161B) used by badges and tree branches." }
         createdAt: { type: string, format: date-time }
         usageCount: { type: integer, minimum: 0, description: "Number of campaigns currently referencing this objective." }
-      required: [id, clientId, name, isArchived, sortOrder, createdAt, usageCount]
+      required: [id, name, isArchived, sortOrder, createdAt, usageCount]
 
     CreateObjectiveBody:
       type: object
       properties:
-        clientId: { type: string }
         name: { type: string, minLength: 1 }
-      required: [clientId, name]
+      required: [name]
 
     UpdateObjectiveBody:
       type: object
@@ -665,21 +659,19 @@ components:
       type: object
       properties:
         id: { type: string }
-        clientId: { type: string }
         name: { type: string }
         isArchived: { type: boolean }
         sortOrder: { type: integer, description: "Manual sort position; lower values render first." }
         color: { type: [string, "null"], description: "Optional hex color (e.g. #B4161B) used by badges and tree branches." }
         createdAt: { type: string, format: date-time }
         usageCount: { type: integer, minimum: 0, description: "Number of campaigns currently referencing this vehicle." }
-      required: [id, clientId, name, isArchived, sortOrder, createdAt, usageCount]
+      required: [id, name, isArchived, sortOrder, createdAt, usageCount]
 
     CreateVehicleBody:
       type: object
       properties:
-        clientId: { type: string }
         name: { type: string, minLength: 1 }
-      required: [clientId, name]
+      required: [name]
 
     UpdateVehicleBody:
       type: object
@@ -690,13 +682,12 @@ components:
 
     ReorderBody:
       type: object
-      description: Replace ordering for a client. `ids` must contain every owned objective/vehicle exactly once.
+      description: Replace ordering for the authenticated user's account. `ids` must contain every owned objective/vehicle exactly once.
       properties:
-        clientId: { type: string }
         ids:
           type: array
           items: { type: string }
-      required: [clientId, ids]
+      required: [ids]
 
     Campaign:
       type: object

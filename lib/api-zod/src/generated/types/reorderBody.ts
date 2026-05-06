@@ -7,9 +7,8 @@
  */
 
 /**
- * Replace ordering for a client. `ids` must contain every owned objective/vehicle exactly once.
+ * Replace ordering for the authenticated user's account. `ids` must contain every owned objective/vehicle exactly once.
  */
 export interface ReorderBody {
-  clientId: string;
   ids: string[];
 }

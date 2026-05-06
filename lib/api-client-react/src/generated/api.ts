@@ -40,9 +40,7 @@ import type {
   ListAlertsParams,
   ListCampaignsParams,
   ListImportsParams,
-  ListObjectivesParams,
   ListProductsParams,
-  ListVehiclesParams,
   ListWeeksParams,
   Objective,
   OkResponse,
@@ -1071,57 +1069,41 @@ export const useDeleteProduct = <
   return useMutation(getDeleteProductMutationOptions(options));
 };
 
-export const getListObjectivesUrl = (params: ListObjectivesParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/objectives?${stringifiedParams}`
-    : `/api/objectives`;
+export const getListObjectivesUrl = () => {
+  return `/api/objectives`;
 };
 
 export const listObjectives = async (
-  params: ListObjectivesParams,
   options?: RequestInit,
 ): Promise<Objective[]> => {
-  return customFetch<Objective[]>(getListObjectivesUrl(params), {
+  return customFetch<Objective[]>(getListObjectivesUrl(), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListObjectivesQueryKey = (params?: ListObjectivesParams) => {
-  return [`/api/objectives`, ...(params ? [params] : [])] as const;
+export const getListObjectivesQueryKey = () => {
+  return [`/api/objectives`] as const;
 };
 
 export const getListObjectivesQueryOptions = <
   TData = Awaited<ReturnType<typeof listObjectives>>,
   TError = ErrorType<unknown>,
->(
-  params: ListObjectivesParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof listObjectives>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listObjectives>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListObjectivesQueryKey(params);
+  const queryKey = queryOptions?.queryKey ?? getListObjectivesQueryKey();
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listObjectives>>> = ({
     signal,
-  }) => listObjectives(params, { signal, ...requestOptions });
+  }) => listObjectives({ signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listObjectives>>,
@@ -1138,18 +1120,15 @@ export type ListObjectivesQueryError = ErrorType<unknown>;
 export function useListObjectives<
   TData = Awaited<ReturnType<typeof listObjectives>>,
   TError = ErrorType<unknown>,
->(
-  params: ListObjectivesParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof listObjectives>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListObjectivesQueryOptions(params, options);
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listObjectives>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListObjectivesQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1480,57 +1459,41 @@ export const useReorderObjectives = <
   return useMutation(getReorderObjectivesMutationOptions(options));
 };
 
-export const getListVehiclesUrl = (params: ListVehiclesParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/vehicles?${stringifiedParams}`
-    : `/api/vehicles`;
+export const getListVehiclesUrl = () => {
+  return `/api/vehicles`;
 };
 
 export const listVehicles = async (
-  params: ListVehiclesParams,
   options?: RequestInit,
 ): Promise<Vehicle[]> => {
-  return customFetch<Vehicle[]>(getListVehiclesUrl(params), {
+  return customFetch<Vehicle[]>(getListVehiclesUrl(), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListVehiclesQueryKey = (params?: ListVehiclesParams) => {
-  return [`/api/vehicles`, ...(params ? [params] : [])] as const;
+export const getListVehiclesQueryKey = () => {
+  return [`/api/vehicles`] as const;
 };
 
 export const getListVehiclesQueryOptions = <
   TData = Awaited<ReturnType<typeof listVehicles>>,
   TError = ErrorType<unknown>,
->(
-  params: ListVehiclesParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof listVehicles>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listVehicles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListVehiclesQueryKey(params);
+  const queryKey = queryOptions?.queryKey ?? getListVehiclesQueryKey();
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listVehicles>>> = ({
     signal,
-  }) => listVehicles(params, { signal, ...requestOptions });
+  }) => listVehicles({ signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listVehicles>>,
@@ -1547,18 +1510,15 @@ export type ListVehiclesQueryError = ErrorType<unknown>;
 export function useListVehicles<
   TData = Awaited<ReturnType<typeof listVehicles>>,
   TError = ErrorType<unknown>,
->(
-  params: ListVehiclesParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof listVehicles>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListVehiclesQueryOptions(params, options);
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listVehicles>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListVehiclesQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

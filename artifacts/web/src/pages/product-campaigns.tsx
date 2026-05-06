@@ -48,8 +48,8 @@ export default function ProductCampaigns() {
   const { data: product } = useGetProduct(productId);
   const clientId = product?.clientId ?? "";
   const { data: campaigns, isLoading } = useListCampaigns({ productId });
-  const { data: objectives } = useListObjectives({ clientId }, { query: { enabled: !!clientId, queryKey: getListObjectivesQueryKey({ clientId }) } });
-  const { data: vehicles } = useListVehicles({ clientId }, { query: { enabled: !!clientId, queryKey: getListVehiclesQueryKey({ clientId }) } });
+  const { data: objectives } = useListObjectives({ query: { queryKey: getListObjectivesQueryKey() } });
+  const { data: vehicles } = useListVehicles({ query: { queryKey: getListVehiclesQueryKey() } });
   const queryClient = useQueryClient();
   const { toast } = useToast();
 

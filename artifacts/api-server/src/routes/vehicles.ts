@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { db, vehiclesTable, clientsTable, campaignsTable, productsTable } from "@workspace/db";
+import { db, vehiclesTable, campaignsTable, productsTable } from "@workspace/db";
 import { CreateVehicleBody, UpdateVehicleBody, ReorderVehiclesBody } from "@workspace/api-zod";
 import { and, eq, asc, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -23,33 +23,19 @@ function normalizeColor(value: unknown): ColorUpdate {
 const router: IRouter = Router();
 router.use(requireAuth);
 
-async function userOwnsClient(userId: string, clientId: string): Promise<boolean> {
+async function userOwnsVehicle(userId: string, vehicleId: string): Promise<boolean> {
   const [row] = await db
-    .select({ id: clientsTable.id })
-    .from(clientsTable)
-    .where(and(eq(clientsTable.id, clientId), eq(clientsTable.userId, userId)));
+    .select({ id: vehiclesTable.id })
+    .from(vehiclesTable)
+    .where(and(eq(vehiclesTable.id, vehicleId), eq(vehiclesTable.userId, userId)));
   return !!row;
 }
 
-async function userOwnsVehicle(userId: string, vehicleId: string): Promise<{ clientId: string } | null> {
-  const [row] = await db
-    .select({ clientId: vehiclesTable.clientId, uid: clientsTable.userId })
-    .from(vehiclesTable)
-    .innerJoin(clientsTable, eq(clientsTable.id, vehiclesTable.clientId))
-    .where(eq(vehiclesTable.id, vehicleId));
-  if (!row || row.uid !== userId) return null;
-  return { clientId: row.clientId };
-}
-
 router.get("/vehicles", async (req: Request, res: Response) => {
-  const clientId = req.query.clientId as string;
-  if (!clientId || !(await userOwnsClient(req.user!.id, clientId))) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
+  const userId = req.user!.id;
   const rows = await db
     .select({
       id: vehiclesTable.id,
-      clientId: vehiclesTable.clientId,
       name: vehiclesTable.name,
       isArchived: vehiclesTable.isArchived,
       sortOrder: vehiclesTable.sortOrder,
@@ -59,7 +45,7 @@ router.get("/vehicles", async (req: Request, res: Response) => {
     })
     .from(vehiclesTable)
     .leftJoin(campaignsTable, eq(campaignsTable.vehicleId, vehiclesTable.id))
-    .where(eq(vehiclesTable.clientId, clientId))
+    .where(eq(vehiclesTable.userId, userId))
     .groupBy(vehiclesTable.id)
     .orderBy(asc(vehiclesTable.sortOrder), asc(vehiclesTable.name));
   res.json(rows);
@@ -67,26 +53,24 @@ router.get("/vehicles", async (req: Request, res: Response) => {
 
 router.post("/vehicles", async (req: Request, res: Response) => {
   const body = CreateVehicleBody.parse(req.body);
-  if (!(await userOwnsClient(req.user!.id, body.clientId))) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
+  const userId = req.user!.id;
   const name = body.name.trim();
   const [{ next }] = await db
     .select({ next: sql<number>`COALESCE(MAX(${vehiclesTable.sortOrder}), -1) + 1` })
     .from(vehiclesTable)
-    .where(eq(vehiclesTable.clientId, body.clientId));
+    .where(eq(vehiclesTable.userId, userId));
   try {
     const [row] = await db
       .insert(vehiclesTable)
-      .values({ clientId: body.clientId, name, sortOrder: Number(next) })
+      .values({ userId, name, sortOrder: Number(next) })
       .returning();
     res.json(row);
   } catch (err: unknown) {
-    if (isUniqueViolation(err, "uq_vehicles_client_name")) {
+    if (isUniqueViolation(err, "uq_vehicles_user_name")) {
       const [existing] = await db
         .select()
         .from(vehiclesTable)
-        .where(and(eq(vehiclesTable.clientId, body.clientId), eq(vehiclesTable.name, name)));
+        .where(and(eq(vehiclesTable.userId, userId), eq(vehiclesTable.name, name)));
       res.json(existing);
       return;
     }
@@ -122,15 +106,11 @@ router.patch("/vehicles/:id", async (req: Request, res: Response) => {
 
 router.post("/vehicles/reorder", async (req: Request, res: Response) => {
   const body = ReorderVehiclesBody.parse(req.body);
-  if (!(await userOwnsClient(req.user!.id, body.clientId))) {
-    res.status(403).json({ error: "Forbidden" }); return;
-  }
-  // Reorder must include every vehicle belonging to the client exactly once,
-  // so we can deterministically rewrite sort_order without leaving stale rows.
+  const userId = req.user!.id;
   const ownedRows = await db
     .select({ id: vehiclesTable.id })
     .from(vehiclesTable)
-    .where(eq(vehiclesTable.clientId, body.clientId));
+    .where(eq(vehiclesTable.userId, userId));
   const ownedIds = new Set(ownedRows.map((r) => r.id));
   const requestedIds = new Set(body.ids);
   if (
@@ -140,7 +120,7 @@ router.post("/vehicles/reorder", async (req: Request, res: Response) => {
   ) {
     res.status(400).json({
       error: "BadRequest",
-      message: "Lista de ids inválida: deve conter exatamente uma vez cada veículo do cliente.",
+      message: "Lista de ids inválida: deve conter exatamente uma vez cada veículo da conta.",
     });
     return;
   }
@@ -150,7 +130,7 @@ router.post("/vehicles/reorder", async (req: Request, res: Response) => {
       await tx
         .update(vehiclesTable)
         .set({ sortOrder: i })
-        .where(and(eq(vehiclesTable.id, body.ids[i]), eq(vehiclesTable.clientId, body.clientId)));
+        .where(and(eq(vehiclesTable.id, body.ids[i]), eq(vehiclesTable.userId, userId)));
     }
   });
   res.json({ ok: true });
