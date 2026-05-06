@@ -74,29 +74,45 @@ async function main() {
   assert(p.status === 200 && p.body?.id, "create product");
   const productId = p.body.id;
 
-  // ── 2. GET /objectives + /vehicles include usageCount (seeded defaults)
-  log("\n[2] Default seeded objectives/vehicles + usageCount field");
+  // ── 2. Fresh accounts have no defaults; create our own + verify usageCount
+  log("\n[2] Empty objectives/vehicles by default + usageCount field");
+  const objsEmpty = await req("GET", `/objectives?clientId=${clientId}`);
+  assert(objsEmpty.status === 200, "GET /objectives 200");
+  assert(Array.isArray(objsEmpty.body) && objsEmpty.body.length === 0,
+    `fresh client starts with 0 objectives (got ${objsEmpty.body?.length})`);
+
+  const vehsEmpty = await req("GET", `/vehicles?clientId=${clientId}`);
+  assert(vehsEmpty.status === 200, "GET /vehicles 200");
+  assert(Array.isArray(vehsEmpty.body) && vehsEmpty.body.length === 0,
+    `fresh client starts with 0 vehicles (got ${vehsEmpty.body?.length})`);
+
+  const objLeadsCreate = await req("POST", "/objectives", { clientId, name: "Geração de leads" }, 200);
+  assert(objLeadsCreate.status === 200 && objLeadsCreate.body?.id, "create objective 'Geração de leads'");
+  const objAwareCreate = await req("POST", "/objectives", { clientId, name: "Awareness" }, 200);
+  assert(objAwareCreate.status === 200 && objAwareCreate.body?.id, "create objective 'Awareness'");
+
+  const vehMetaCreate = await req("POST", "/vehicles", { clientId, name: "Meta" }, 200);
+  assert(vehMetaCreate.status === 200 && vehMetaCreate.body?.id, "create vehicle 'Meta'");
+  const vehGoogleCreate = await req("POST", "/vehicles", { clientId, name: "Google Search" }, 200);
+  assert(vehGoogleCreate.status === 200 && vehGoogleCreate.body?.id, "create vehicle 'Google Search'");
+
   const objs = await req("GET", `/objectives?clientId=${clientId}`);
-  assert(objs.status === 200, "GET /objectives 200");
-  assert(Array.isArray(objs.body) && objs.body.length >= 2,
-    `seeded objectives present (got ${objs.body?.length})`);
   assert(objs.body.every((o) => typeof o.usageCount === "number"),
     "every objective has usageCount field");
   assert(objs.body.every((o) => o.usageCount === 0),
-    "all seeded objectives start with usageCount=0");
-  const objLeads = objs.body.find((o) => o.name === "Geração de leads");
-  const objAware = objs.body.find((o) => o.name === "Awareness");
-  assert(objLeads && objAware, "default 'Geração de leads' + 'Awareness' present");
+    "newly created objectives start with usageCount=0");
+  const objLeads = objs.body.find((o) => o.id === objLeadsCreate.body.id);
+  const objAware = objs.body.find((o) => o.id === objAwareCreate.body.id);
+  assert(objLeads && objAware, "created objectives are listed");
 
   const vehs = await req("GET", `/vehicles?clientId=${clientId}`);
-  assert(vehs.status === 200, "GET /vehicles 200");
   assert(vehs.body.every((v) => typeof v.usageCount === "number"),
     "every vehicle has usageCount field");
   assert(vehs.body.every((v) => v.usageCount === 0),
-    "all seeded vehicles start with usageCount=0");
-  const vehMeta = vehs.body.find((v) => v.name === "Meta");
-  const vehGoogle = vehs.body.find((v) => v.name === "Google Search");
-  assert(vehMeta && vehGoogle, "default 'Meta' + 'Google Search' present");
+    "newly created vehicles start with usageCount=0");
+  const vehMeta = vehs.body.find((v) => v.id === vehMetaCreate.body.id);
+  const vehGoogle = vehs.body.find((v) => v.id === vehGoogleCreate.body.id);
+  assert(vehMeta && vehGoogle, "created vehicles are listed");
 
   // ── 3. Create a campaign + verify usage counts increment
   log("\n[3] Create campaign + usage counts");
