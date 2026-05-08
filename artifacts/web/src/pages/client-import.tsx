@@ -4,6 +4,7 @@ import {
   useListClients,
   previewImport,
   confirmImport,
+  suggestImportBinding,
   ApiError,
 } from "@workspace/api-client-react";
 import type {
@@ -121,13 +122,18 @@ export default function ClientImport() {
   const [manualMonthWeek, setManualMonthWeek] = useState<string>("");
   const [manualYear, setManualYear] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const suggestionTokenRef = useRef<string | null>(null);
   const [quickCreate, setQuickCreate] = useState<
     | { kind: "product" | "objective" | "vehicle"; rowIndex: number; name: string; busy: boolean }
     | null
   >(null);
+  const [suggestions, setSuggestions] = useState<{ product: string | null; objective: string | null }>({ product: null, objective: null });
 
   const openQuickCreate = (kind: "product" | "objective" | "vehicle", rowIndex: number) => {
-    setQuickCreate({ kind, rowIndex, name: "", busy: false });
+    const preset = kind === "product" ? suggestions.product
+      : kind === "objective" ? suggestions.objective
+      : null;
+    setQuickCreate({ kind, rowIndex, name: preset ?? "", busy: false });
   };
 
   const submitQuickCreate = async () => {
@@ -173,12 +179,13 @@ export default function ClientImport() {
     }
   };
 
-  useEffect(() => { setStep(1); setPreview(null); setRows([]); setCsvText(""); setCsvFileName(""); }, [clientId]);
+  useEffect(() => { setStep(1); setPreview(null); setRows([]); setCsvText(""); setCsvFileName(""); setSuggestions({ product: null, objective: null }); }, [clientId]);
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
     setCsvFileName(f.name);
+    setSuggestions({ product: null, objective: null });
     const reader = new FileReader();
     reader.onload = () => {
       const buf = reader.result as ArrayBuffer | null;
@@ -197,6 +204,7 @@ export default function ClientImport() {
   const handlePreview = async () => {
     if (!csvText) return;
     setPreviewing(true);
+    setSuggestions({ product: null, objective: null });
     try {
       const res = await previewImport({ clientId, platform, csvText });
       setPreview(res);
@@ -211,6 +219,28 @@ export default function ClientImport() {
       setStep(2);
       if (res.warnings.length > 0) {
         toast({ title: "CSV processado com avisos", description: res.warnings.join(" · ") });
+      }
+      // Fire AI suggestions for product/objective in parallel; failures are silent.
+      // Scope the result to the current file name to ignore stale resolves from a
+      // previous CSV the user may have just replaced.
+      if (csvFileName) {
+        const sampleCampaign = res.campaigns.find((c) => !c.ignoredByDefault)?.campaignNameRaw ?? null;
+        const productNames = res.existingProducts.map((p) => p.name);
+        const productNamesLower = new Set(productNames.map((n) => n.toLowerCase()));
+        const objectiveNames = res.existingObjectives.filter((o) => !o.isArchived).map((o) => o.name);
+        const requestedFileName = csvFileName;
+        suggestionTokenRef.current = requestedFileName;
+        Promise.allSettled([
+          suggestImportBinding({ csvFileName: requestedFileName, campaignName: sampleCampaign, kind: "product", existingNames: productNames }),
+          suggestImportBinding({ csvFileName: requestedFileName, campaignName: sampleCampaign, kind: "objective", existingNames: objectiveNames }),
+        ]).then((results) => {
+          if (suggestionTokenRef.current !== requestedFileName) return;
+          let productRes = results[0].status === "fulfilled" ? results[0].value.suggestion : null;
+          // Defensive: never prefill quick-create with a name that already exists.
+          if (productRes && productNamesLower.has(productRes.toLowerCase())) productRes = null;
+          const objectiveRes = results[1].status === "fulfilled" ? results[1].value.suggestion : null;
+          setSuggestions({ product: productRes, objective: objectiveRes });
+        }).catch(() => { /* silent */ });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Falha ao processar CSV";

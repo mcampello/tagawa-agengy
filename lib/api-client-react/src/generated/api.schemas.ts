@@ -479,6 +479,42 @@ export interface OverviewCard {
   statusColor: OverviewCardStatusColor;
 }
 
+export type SuggestImportBindingBodyKind =
+  (typeof SuggestImportBindingBodyKind)[keyof typeof SuggestImportBindingBodyKind];
+
+export const SuggestImportBindingBodyKind = {
+  product: "product",
+  objective: "objective",
+} as const;
+
+export interface SuggestImportBindingBody {
+  /** Original CSV file name (e.g. [TW][Lead Form][Alt Studios][IG].csv) */
+  csvFileName: string;
+  /**
+   * Optional sample campaign name to provide additional context.
+   * @nullable
+   */
+  campaignName?: string | null;
+  kind: SuggestImportBindingBodyKind;
+  /** Existing product or objective names already registered for this client/account. */
+  existingNames: string[];
+}
+
+export type SuggestImportBindingResponseConfidence =
+  (typeof SuggestImportBindingResponseConfidence)[keyof typeof SuggestImportBindingResponseConfidence];
+
+export const SuggestImportBindingResponseConfidence = {
+  high: "high",
+  medium: "medium",
+  low: "low",
+} as const;
+
+export interface SuggestImportBindingResponse {
+  /** @nullable */
+  suggestion: string | null;
+  confidence: SuggestImportBindingResponseConfidence;
+}
+
 export interface PreviewImportBody {
   clientId: string;
   platform: Platform;

@@ -535,6 +535,22 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PreviewImportResponse" }
 
+  /imports/suggest-binding:
+    post:
+      operationId: suggestImportBinding
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SuggestImportBindingBody" }
+      responses:
+        "200":
+          description: AI suggestion for product/objective name extracted from CSV file name
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuggestImportBindingResponse" }
+
   /imports/confirm:
     post:
       operationId: confirmImport
@@ -1004,6 +1020,25 @@ components:
         warningAlertCount: { type: integer }
         statusColor: { type: string, enum: [green, yellow, gray, red] }
       required: [productId, productName, clientId, clientName, currentWeekStatus, importedPlatforms, criticalAlertCount, warningAlertCount, statusColor]
+
+    SuggestImportBindingBody:
+      type: object
+      properties:
+        csvFileName: { type: string, description: "Original CSV file name (e.g. [TW][Lead Form][Alt Studios][IG].csv)" }
+        campaignName: { type: [string, "null"], description: "Optional sample campaign name to provide additional context." }
+        kind: { type: string, enum: [product, objective] }
+        existingNames:
+          type: array
+          items: { type: string }
+          description: "Existing product or objective names already registered for this client/account."
+      required: [csvFileName, kind, existingNames]
+
+    SuggestImportBindingResponse:
+      type: object
+      properties:
+        suggestion: { type: [string, "null"] }
+        confidence: { type: string, enum: [high, medium, low] }
+      required: [suggestion, confidence]
 
     PreviewImportBody:
       type: object

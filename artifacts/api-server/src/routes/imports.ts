@@ -13,11 +13,14 @@ import {
 import {
   PreviewImportBody,
   ConfirmImportBody,
+  SuggestImportBindingBody,
 } from "@workspace/api-zod";
 import { parseCsv, getIsoWeek, isoWeekRange } from "@workspace/csv-parser";
 import type { Platform } from "@workspace/csv-parser";
 import { and, eq, desc, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
+import { getAnthropic, isAnthropicConfigured } from "@workspace/integrations-anthropic-ai";
+import { checkAndIncrementRate } from "../lib/rateLimit";
 
 const router: IRouter = Router();
 router.use(requireAuth);
@@ -57,6 +60,167 @@ router.get("/imports", async (req: Request, res: Response) => {
     .where(eq(importsTable.productId, productId))
     .orderBy(desc(importsTable.importedAt));
   res.json(rows);
+});
+
+// -------------------- AI suggestion for product/objective name --------------------
+
+const SUGGEST_RATE_LIMIT = 60;
+const SUGGEST_RATE_WINDOW_MS = 60 * 60 * 1000;
+const SUGGEST_MODEL = "claude-haiku-4-5";
+
+const SUGGEST_BLOCKLIST = new Set(
+  [
+    "tw", "tagawa",
+    "ig", "fb", "meta", "facebook", "instagram", "google", "ga", "tiktok", "tt", "youtube", "yt", "linkedin",
+    "lead form", "leadform", "leads", "lead", "form", "perguntas", "tráfego", "trafego", "alcance",
+    "conversão", "conversao", "conversões", "conversoes", "vendas", "engajamento",
+    "campanha", "campaign", "ads", "ad", "anúncios", "anuncios", "publicidade",
+    "volume", "raio maior", "raio menor", "advantage", "advantage+", "asc",
+    "csv", "report", "relatório", "relatorio", "export", "data",
+  ].map((s) => s.trim().toLowerCase()),
+);
+
+function extractBracketTokens(fileName: string): string[] {
+  const out: string[] = [];
+  const re = /\[([^\]]+)\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(fileName)) !== null) {
+    const t = m[1].trim();
+    if (t) out.push(t);
+  }
+  return out;
+}
+
+function heuristicSuggestion(
+  csvFileName: string,
+  kind: "product" | "objective",
+  existingNames: string[],
+): { suggestion: string | null; confidence: "high" | "medium" | "low" } {
+  const tokens = extractBracketTokens(csvFileName);
+  if (tokens.length === 0) return { suggestion: null, confidence: "low" };
+
+  const existingLower = new Map(existingNames.map((n) => [n.toLowerCase(), n] as const));
+
+  if (kind === "objective") {
+    // Try to map known objective hints to an existing name.
+    const hints: Record<string, string[]> = {
+      "geração de leads": ["lead form", "leadform", "leads", "lead"],
+      "tráfego": ["tráfego", "trafego", "traffic"],
+      "alcance": ["alcance", "reach"],
+      "conversão": ["conversão", "conversao", "conversion", "conversões", "conversoes"],
+      "vendas": ["vendas", "sales"],
+      "engajamento": ["engajamento", "engagement"],
+    };
+    for (const t of tokens) {
+      const tl = t.toLowerCase();
+      for (const [canonical, syns] of Object.entries(hints)) {
+        if (syns.includes(tl)) {
+          const match = [...existingLower.entries()].find(([k]) => k.includes(canonical));
+          if (match) return { suggestion: match[1], confidence: "high" };
+        }
+      }
+    }
+    return { suggestion: null, confidence: "low" };
+  }
+
+  // product: prefer a non-blocklisted token that does NOT already exist as a product
+  // (the quick-create dialog is for creating something new). If only existing-name
+  // candidates remain, return null.
+  for (const t of tokens) {
+    const tl = t.toLowerCase();
+    if (SUGGEST_BLOCKLIST.has(tl)) continue;
+    if (/^\d+$/.test(t)) continue;
+    if (t.length < 2) continue;
+    if (existingLower.has(tl)) continue;
+    return { suggestion: t, confidence: "medium" };
+  }
+  return { suggestion: null, confidence: "low" };
+}
+
+router.post("/imports/suggest-binding", async (req: Request, res: Response) => {
+  const body = SuggestImportBindingBody.parse(req.body);
+
+  if (!checkAndIncrementRate(req.user!.id, SUGGEST_RATE_LIMIT, SUGGEST_RATE_WINDOW_MS)) {
+    // Silent fall-through to heuristic instead of returning 429 — never block import.
+    res.json(heuristicSuggestion(body.csvFileName, body.kind, body.existingNames));
+    return;
+  }
+
+  const fallback = () => heuristicSuggestion(body.csvFileName, body.kind, body.existingNames);
+
+  if (!isAnthropicConfigured()) {
+    res.json(fallback());
+    return;
+  }
+
+  const existingList = body.existingNames.length > 0
+    ? body.existingNames.map((n) => `- ${n}`).join("\n")
+    : "(nenhum cadastrado)";
+
+  const kindLabel = body.kind === "product" ? "produto/empreendimento" : "objetivo de mídia";
+
+  const prompt = `Você é um assistente que extrai o nome do ${kindLabel} a partir do nome de um arquivo CSV de mídia paga da agência Tagawa.
+
+Padrão típico do nome do arquivo: \`[TW][Objetivo][Produto][Tags...]\` (ex.: \`[TW][Lead Form][Alt Studios][IG].csv\` → produto "Alt Studios"; \`[TW][Lead Form][Agami][Raio Maior][Form Perguntas].csv\` → produto "Agami").
+
+Tokens estruturais a IGNORAR (não são produto nem objetivo semântico):
+- Tags de plataforma/agência: TW, Tagawa, IG, FB, Meta, Facebook, Instagram, Google, TikTok, YouTube, LinkedIn
+- Tags estruturais sem semântica: Form, Perguntas, Volume, Raio Maior, Raio Menor, Advantage+, ASC, CSV, Report, Relatório
+
+Para OBJETIVO, mapeie hints para um nome EXISTENTE da lista abaixo quando houver match razoável (ex.: "Lead Form" → "Geração de leads"). Se nenhum existente combinar, retorne null.
+
+Para PRODUTO, prefira o token entre colchetes que NÃO esteja na lista de tokens a ignorar e que pareça nome próprio de empreendimento/marca. Como esta sugestão alimenta um diálogo de CADASTRO de produto novo, NÃO sugira um nome que já apareça (case-insensitive) na lista de produtos existentes — nesse caso retorne null.
+
+Lista de ${kindLabel}s já cadastrados:
+${existingList}
+
+Nome do arquivo CSV: ${body.csvFileName}
+${body.campaignName ? `Exemplo de nome de campanha (contexto adicional): ${body.campaignName}` : ""}
+
+Responda EXCLUSIVAMENTE em JSON válido no formato:
+{"suggestion": "<nome ou null>", "confidence": "high" | "medium" | "low"}
+
+- Se não houver candidato confiável, use {"suggestion": null, "confidence": "low"}.
+- Não invente nomes. Se em dúvida entre vários tokens, escolha o mais provável e use confidence "medium".`;
+
+  try {
+    const message = await getAnthropic().messages.create({
+      model: SUGGEST_MODEL,
+      max_tokens: 256,
+      messages: [{ role: "user", content: prompt }],
+    });
+    const block = message.content[0];
+    const text = block?.type === "text" ? block.text : "";
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]) as {
+          suggestion: unknown;
+          confidence: unknown;
+        };
+        const suggestion =
+          typeof parsed.suggestion === "string" && parsed.suggestion.trim().length > 0
+            ? parsed.suggestion.trim()
+            : null;
+        const confidence =
+          parsed.confidence === "high" || parsed.confidence === "medium" || parsed.confidence === "low"
+            ? parsed.confidence
+            : "low";
+        if (!suggestion) {
+          res.json(fallback());
+          return;
+        }
+        res.json({ suggestion, confidence });
+        return;
+      } catch {
+        /* ignore */
+      }
+    }
+    res.json(fallback());
+  } catch (err) {
+    req.log.error({ err }, "Suggest import binding error");
+    res.json(fallback());
+  }
 });
 
 router.post("/imports/preview", async (req: Request, res: Response) => {

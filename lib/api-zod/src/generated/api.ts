@@ -807,6 +807,29 @@ export const PreviewImportResponse = zod.object({
   ),
 });
 
+export const SuggestImportBindingBody = zod.object({
+  csvFileName: zod
+    .string()
+    .describe(
+      "Original CSV file name (e.g. [TW][Lead Form][Alt Studios][IG].csv)",
+    ),
+  campaignName: zod
+    .string()
+    .nullish()
+    .describe("Optional sample campaign name to provide additional context."),
+  kind: zod.enum(["product", "objective"]),
+  existingNames: zod
+    .array(zod.string())
+    .describe(
+      "Existing product or objective names already registered for this client\/account.",
+    ),
+});
+
+export const SuggestImportBindingResponse = zod.object({
+  suggestion: zod.string().nullable(),
+  confidence: zod.enum(["high", "medium", "low"]),
+});
+
 export const ConfirmImportBody = zod.object({
   clientId: zod.string(),
   platform: zod.enum(["meta", "google", "tiktok"]),

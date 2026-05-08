@@ -51,6 +51,8 @@ import type {
   PreviewImportResponse,
   Product,
   ReorderBody,
+  SuggestImportBindingBody,
+  SuggestImportBindingResponse,
   UpdateCampaignBody,
   UpdateObjectiveBody,
   UpdateVehicleBody,
@@ -2990,6 +2992,90 @@ export const usePreviewImport = <
   TContext
 > => {
   return useMutation(getPreviewImportMutationOptions(options));
+};
+
+export const getSuggestImportBindingUrl = () => {
+  return `/api/imports/suggest-binding`;
+};
+
+export const suggestImportBinding = async (
+  suggestImportBindingBody: SuggestImportBindingBody,
+  options?: RequestInit,
+): Promise<SuggestImportBindingResponse> => {
+  return customFetch<SuggestImportBindingResponse>(
+    getSuggestImportBindingUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(suggestImportBindingBody),
+    },
+  );
+};
+
+export const getSuggestImportBindingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suggestImportBinding>>,
+    TError,
+    { data: BodyType<SuggestImportBindingBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof suggestImportBinding>>,
+  TError,
+  { data: BodyType<SuggestImportBindingBody> },
+  TContext
+> => {
+  const mutationKey = ["suggestImportBinding"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof suggestImportBinding>>,
+    { data: BodyType<SuggestImportBindingBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return suggestImportBinding(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SuggestImportBindingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof suggestImportBinding>>
+>;
+export type SuggestImportBindingMutationBody =
+  BodyType<SuggestImportBindingBody>;
+export type SuggestImportBindingMutationError = ErrorType<unknown>;
+
+export const useSuggestImportBinding = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suggestImportBinding>>,
+    TError,
+    { data: BodyType<SuggestImportBindingBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof suggestImportBinding>>,
+  TError,
+  { data: BodyType<SuggestImportBindingBody> },
+  TContext
+> => {
+  return useMutation(getSuggestImportBindingMutationOptions(options));
 };
 
 export const getConfirmImportUrl = () => {
