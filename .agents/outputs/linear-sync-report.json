@@ -1,0 +1,496 @@
+{
+  "syncedAt": "2026-05-12T18:26:28.931Z",
+  "linearProject": {
+    "name": "Tagawa Mídia",
+    "url": "https://linear.app/agencia-tagawa/project/tagawa-midia-dd96a10e47c8"
+  },
+  "initiative": {
+    "name": "Tagawa Performance",
+    "url": "https://linear.app/agencia-tagawa/initiative/tagawa-performance-24150f571157"
+  },
+  "totalIssues": 37,
+  "expectedDistribution": {
+    "Done": 15,
+    "Backlog": 11,
+    "Canceled": 11
+  },
+  "actualDistribution": {
+    "Backlog": 11,
+    "Done": 15,
+    "Canceled": 11
+  },
+  "distributionMatch": true,
+  "dependencyRelationsCreated": 26,
+  "issuesMissingOriginMarker": 0,
+  "issues": [
+    {
+      "identifier": "AGE-5",
+      "replitRef": 1,
+      "title": "Tagawa Performance v1.0",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-6",
+      "replitRef": 2,
+      "title": "Verify weekly imports correctly replace and tag campaigns end-to-end",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-7",
+      "replitRef": 3,
+      "title": "Confirm week-over-week comparisons skip non-published weeks",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-8",
+      "replitRef": 4,
+      "title": "Cover Brazilian CSV edge cases in the parser",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-9",
+      "replitRef": 5,
+      "title": "Login simples com usuário e senha",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-10",
+      "replitRef": 6,
+      "title": "Reduzir tamanhos de fonte globalmente",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-11",
+      "replitRef": 7,
+      "title": "Permitir trocar a senha pela interface, sem editar secrets",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-12",
+      "replitRef": 8,
+      "title": "Proteger o login contra tentativas em massa",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-13",
+      "replitRef": 9,
+      "title": "Upload de relatório por cliente (Google + Meta)",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-14",
+      "replitRef": 10,
+      "title": "Skip campaigns with zero spend by default during import",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-15",
+      "replitRef": 11,
+      "title": "Let users edit and merge tags from a tag management page",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-16",
+      "replitRef": 12,
+      "title": "Retire the per-product import page entirely",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-17",
+      "replitRef": 13,
+      "title": "Sidebar colapsável no dashboard",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-18",
+      "replitRef": 14,
+      "title": "Tornar a barra lateral usável em celulares",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-19",
+      "replitRef": 15,
+      "title": "Corrigir erro 500 ao subir CSV (sincronizar schema do banco)",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-20",
+      "replitRef": 16,
+      "title": "Track schema changes with proper migrations instead of live pushes",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-21",
+      "replitRef": 17,
+      "title": "Suportar importação de CSV do TikTok (UTF-16 + novos cabeçalhos)",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-22",
+      "replitRef": 18,
+      "title": "Mostrar métricas próprias do TikTok (Resultados, deep funnel) no painel",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-23",
+      "replitRef": 19,
+      "title": "Avisar o usuário no preview quando o CSV vier em codificação inesperada",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-24",
+      "replitRef": 20,
+      "title": "Revisão de leitura do painel analítico",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-25",
+      "replitRef": 21,
+      "title": "Modo escuro / inverso para o Painel Analítico",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-26",
+      "replitRef": 22,
+      "title": "Validar contraste do painel com auditoria automática",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-27",
+      "replitRef": 23,
+      "title": "Reaproveitar categorias novas no wizard de tags",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-28",
+      "replitRef": 24,
+      "title": "Mostrar quantas tags compartilham cada categoria nova durante a categorização",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-29",
+      "replitRef": 25,
+      "title": "Cadastro estruturado de campanhas (Cliente→Produto→Objetivo→Veículo)",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-30",
+      "replitRef": 26,
+      "title": "Bulk import campaigns from existing CSV history",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-31",
+      "replitRef": 27,
+      "title": "Let users reorder and color-code Objetivos and Veículos",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-32",
+      "replitRef": 28,
+      "title": "Show objective and vehicle colors directly on a campaign's detail page",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-33",
+      "replitRef": 29,
+      "title": "Use a smoother drag-and-drop library for the Configurações lists",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-34",
+      "replitRef": 30,
+      "title": "Test that reorder and color choices stay correct after multiple users edit at once",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-35",
+      "replitRef": 31,
+      "title": "Tornar objetivos e veículos globais da conta e corrigir falha de criação",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-36",
+      "replitRef": 32,
+      "title": "Update the post-merge setup script for global objectives/vehicles",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-37",
+      "replitRef": 33,
+      "title": "Migrate production DB safely to the new global lists schema",
+      "state": "Canceled",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-38",
+      "replitRef": 34,
+      "title": "Fix the API integration test to match the empty-lists policy",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-39",
+      "replitRef": 35,
+      "title": "Sugestão IA de produto no CSV",
+      "state": "Done",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-40",
+      "replitRef": 36,
+      "title": "Auto-selecionar produto sugerido direto na linha do CSV",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-41",
+      "replitRef": 37,
+      "title": "Sugerir veículo automaticamente a partir da plataforma do CSV",
+      "state": "Backlog",
+      "hasOriginMarker": true
+    }
+  ],
+  "perIssueDescriptionChecks": [
+    {
+      "identifier": "AGE-5",
+      "replitRef": 1,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-6",
+      "replitRef": 2,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-7",
+      "replitRef": 3,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-8",
+      "replitRef": 4,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-9",
+      "replitRef": 5,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-10",
+      "replitRef": 6,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-11",
+      "replitRef": 7,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-12",
+      "replitRef": 8,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-13",
+      "replitRef": 9,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-14",
+      "replitRef": 10,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-15",
+      "replitRef": 11,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-16",
+      "replitRef": 12,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-17",
+      "replitRef": 13,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-18",
+      "replitRef": 14,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-19",
+      "replitRef": 15,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-20",
+      "replitRef": 16,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-21",
+      "replitRef": 17,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-22",
+      "replitRef": 18,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-23",
+      "replitRef": 19,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-24",
+      "replitRef": 20,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-25",
+      "replitRef": 21,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-26",
+      "replitRef": 22,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-27",
+      "replitRef": 23,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-28",
+      "replitRef": 24,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-29",
+      "replitRef": 25,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-30",
+      "replitRef": 26,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-31",
+      "replitRef": 27,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-32",
+      "replitRef": 28,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-33",
+      "replitRef": 29,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-34",
+      "replitRef": 30,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-35",
+      "replitRef": 31,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-36",
+      "replitRef": 32,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-37",
+      "replitRef": 33,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-38",
+      "replitRef": 34,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-39",
+      "replitRef": 35,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-40",
+      "replitRef": 36,
+      "hasOriginMarker": true
+    },
+    {
+      "identifier": "AGE-41",
+      "replitRef": 37,
+      "hasOriginMarker": true
+    }
+  ],
+  "sampleDependencyEdges": [
+    {
+      "from": "AGE-5",
+      "to": "AGE-13",
+      "type": "blocks"
+    },
+    {
+      "from": "AGE-5",
+      "to": "AGE-8",
+      "type": "blocks"
+    },
+    {
+      "from": "AGE-5",
+      "to": "AGE-7",
+      "type": "blocks"
+    },
+    {
+      "from": "AGE-5",
+      "to": "AGE-6",
+      "type": "blocks"
+    }
+  ],
+  "dependencyNote": "AGE-5 (Replit #1) blocks all tasks that dependsOn #1: confirmed via Linear relation query."
+}
