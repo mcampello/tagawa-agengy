@@ -273,6 +273,43 @@ export default function ClientImport() {
 
   useEffect(() => { setStep(1); setPreview(null); setRows([]); setCsvText(""); setCsvFileName(""); }, [clientId]);
 
+  // Hydrate from /sync deep-link: when navigated with ?fromSync=1, read the
+  // pre-fetched preview from sessionStorage and jump straight to step 2 (mapping).
+  // Skips the CSV upload step entirely. The session entry is consumed once.
+  useEffect(() => {
+    if (!clientId) return;
+    if (typeof window === "undefined") return;
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("fromSync") !== "1") return;
+    const storageKey = `tagawa:sync-preview:${clientId}`;
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(storageKey); } catch { return; }
+    if (!raw) {
+      toast({ title: "Sessão de sync expirou", description: "Volte para /sync e busque os dados novamente.", variant: "destructive" });
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw) as { preview: PreviewImportResponse; savedAt: number };
+      if (!parsed.preview) return;
+      const res = parsed.preview;
+      setPreview(res);
+      if (res.platform) setPlatform(res.platform as Platform);
+      // Use a sentinel csvText so any code path that gates on its presence
+      // (e.g., the "Buscar pré-visualização" button) treats us as having data.
+      setCsvText("__from_sync__");
+      setCsvFileName("(dados da Meta API)");
+      const visibleCount = res.campaigns.filter((c) => !c.ignoredByDefault).length;
+      setShowIgnored(visibleCount === 0 && res.campaigns.length > 0);
+      const dvId = res.existingVehicles.find((v) => !v.isArchived)?.id ?? res.existingVehicles[0]?.id ?? null;
+      setRows(res.campaigns.map((c) => deriveInitialRow(c, res.existingProducts, res.existingObjectives, dvId)));
+      setStep(2);
+      try { sessionStorage.removeItem(storageKey); } catch { /* noop */ }
+    } catch {
+      toast({ title: "Falha ao carregar pré-visualização", variant: "destructive" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId]);
+
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;

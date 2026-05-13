@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   useListClients,
   useListProducts,
@@ -123,6 +123,7 @@ function pctClass(v: number | null | undefined): string {
 
 export default function SyncPage() {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const { data: settings, refetch: refetchSettings } = useGetSyncSettings();
   const { data: clients } = useListClients();
   const { data: products } = useListProducts();
@@ -368,9 +369,21 @@ export default function SyncPage() {
                   {confirmMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CheckCircle2 className="w-4 h-4 mr-1" />}
                   Sincronizar agora (campanhas mapeadas)
                 </Button>
-                <Link href={`/clientes/${selectedClientId}/importar?platform=meta&year=${year}&isoWeek=${isoWeek}`}>
-                  <Button data-testid="button-go-confirm">Mapear e confirmar manualmente<ChevronRight className="w-4 h-4 ml-1" /></Button>
-                </Link>
+                <Button
+                  data-testid="button-go-confirm"
+                  onClick={() => {
+                    if (!preview || !selectedClientId) return;
+                    try {
+                      sessionStorage.setItem(
+                        `tagawa:sync-preview:${selectedClientId}`,
+                        JSON.stringify({ preview, savedAt: Date.now() }),
+                      );
+                    } catch { /* quota / private mode — fallback to upload page */ }
+                    navigate(`/clientes/${selectedClientId}/importar?fromSync=1&platform=meta&year=${year}&isoWeek=${isoWeek}`);
+                  }}
+                >
+                  Mapear e confirmar manualmente<ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
               </div>
             </div>
           </div>
