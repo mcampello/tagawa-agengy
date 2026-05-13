@@ -241,7 +241,7 @@ export class MetaAdapter implements IngestionAdapter {
       level: "campaign",
       time_range: JSON.stringify({ since: range.weekStart, until: range.weekEnd }),
       time_increment: "all_days",
-      fields: "campaign_id,campaign_name,objective,effective_status,spend,impressions,clicks,ctr,cpm,cpc,reach,actions,cost_per_action_type,date_start,date_stop",
+      fields: "campaign_id,campaign_name,objective,spend,impressions,clicks,ctr,cpm,cpc,reach,actions,cost_per_action_type,date_start,date_stop",
       limit: "500",
     });
     const insightsUrl = `${META_API_BASE}/${acct}/insights?${params.toString()}`;
