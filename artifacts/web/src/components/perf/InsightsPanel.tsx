@@ -68,11 +68,11 @@ export default function InsightsPanel({ productId, weekId, contextData }: Insigh
   };
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none flex flex-col h-full">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] flex flex-col h-full">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)] flex flex-row items-start justify-between gap-3 space-y-0">
         <div className="space-y-1">
           <div className="eyebrow text-[var(--fg-3)]">Análise</div>
-          <CardTitle className="text-base font-serif font-medium tracking-tight flex items-center gap-2">
+          <CardTitle className="text-base font-medium tracking-tight flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--tg-accent-gold)]" /> 
             Insights da IA
           </CardTitle>

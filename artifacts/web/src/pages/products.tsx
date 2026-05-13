@@ -68,7 +68,7 @@ export default function Products() {
           <BreadcrumbItem>
             <BreadcrumbLink asChild><Link href="/clientes">Clientes</Link></BreadcrumbLink>
           </BreadcrumbItem>
-          <BreadcrumbSeparator className="font-serif" />
+          <BreadcrumbSeparator className="" />
           <BreadcrumbItem>
             <BreadcrumbPage>{client?.name || 'Carregando...'}</BreadcrumbPage>
           </BreadcrumbItem>
@@ -89,9 +89,9 @@ export default function Products() {
         <Table>
           <TableHeader>
             <TableRow className="border-[var(--stroke-1)] hover:bg-transparent">
-              <TableHead className="font-serif font-medium text-[var(--fg-3)]">Nome</TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)]">Criado em</TableHead>
-              <TableHead className="text-right font-serif font-medium text-[var(--fg-3)]">Ações</TableHead>
+              <TableHead className="font-medium text-[var(--fg-3)]">Nome</TableHead>
+              <TableHead className="font-medium text-[var(--fg-3)]">Criado em</TableHead>
+              <TableHead className="text-right font-medium text-[var(--fg-3)]">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -129,7 +129,7 @@ export default function Products() {
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="bg-[var(--bg-3)] border-[var(--stroke-1)] sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Novo Produto</DialogTitle>
+            <DialogTitle className="text-xl">Novo Produto</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Input 
@@ -151,7 +151,7 @@ export default function Products() {
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent className="bg-[var(--bg-3)] border-[var(--stroke-1)] sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Editar Produto</DialogTitle>
+            <DialogTitle className="text-xl">Editar Produto</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Input 

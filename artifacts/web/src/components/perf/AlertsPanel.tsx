@@ -11,10 +11,10 @@ export default function AlertsPanel({ productId, weekId }: AlertsPanelProps) {
   const { data: alerts, isLoading } = useListAlerts({ productId, weekId }, { query: { enabled: !!productId && !!weekId, queryKey: getListAlertsQueryKey({ productId, weekId }) } });
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none h-full">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] h-full">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)] space-y-1">
         <div className="eyebrow text-[var(--fg-3)]">Monitoramento</div>
-        <CardTitle className="text-base font-serif font-medium tracking-tight">Alertas e Anomalias</CardTitle>
+        <CardTitle className="text-base font-medium tracking-tight">Alertas e Anomalias</CardTitle>
         <p className="text-xs text-[var(--fg-3)]">Variações fora do padrão detectadas nesta semana.</p>
       </CardHeader>
       <CardContent className="p-0">

@@ -253,7 +253,7 @@ export default function SyncPage() {
             <select
               value={selectedClientId}
               onChange={(e) => { setSelectedClientId(e.target.value); setSelectedProductId(""); }}
-              className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]"
+              className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10"
               data-testid="select-sync-client"
             >
               <option value="">Selecione...</option>
@@ -271,7 +271,7 @@ export default function SyncPage() {
               value={selectedProductId}
               onChange={(e) => setSelectedProductId(e.target.value)}
               disabled={!selectedClientId}
-              className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)] disabled:opacity-50"
+              className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10 disabled:opacity-50"
               data-testid="select-sync-product"
             >
               <option value="">Todos os produtos</option>
@@ -289,7 +289,7 @@ export default function SyncPage() {
                 setCalYear(y!); setCalMonth(m!);
                 setWeekOfMonth((w) => Math.min(w, weeksInMonth(y!, m!)));
               }}
-              className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]"
+              className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10"
               data-testid="select-sync-month"
             >
               {(() => {
@@ -310,7 +310,7 @@ export default function SyncPage() {
             <select
               value={weekOfMonth}
               onChange={(e) => setWeekOfMonth(Number(e.target.value))}
-              className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]"
+              className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10"
               data-testid="select-sync-week-of-month"
             >
               {Array.from({ length: maxWeekOfMonth }, (_, i) => i + 1).map((w) => (
@@ -342,7 +342,7 @@ export default function SyncPage() {
             </div>
 
             {preview.warnings.length > 0 && (
-              <div className="text-xs bg-amber-50 border border-amber-200 rounded p-2 text-amber-900">
+              <div className="text-xs bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 text-[#92400E]">
                 {preview.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}
               </div>
             )}
@@ -418,7 +418,7 @@ function SummaryStat({ label, value, tone }: { label: string; value: string | nu
   const toneClass = tone === "emerald" ? "bg-emerald-50 text-emerald-700"
     : tone === "sky" ? "bg-sky-50 text-sky-700"
     : tone === "amber" ? "bg-amber-50 text-amber-800"
-    : "bg-[var(--elevate-1)] text-[var(--fg-1)]";
+    : "bg-[var(--bg-hover)] text-[var(--fg-1)]";
   return (
     <div className={`rounded-lg p-3 ${toneClass}`}>
       <div className="text-xs uppercase opacity-75">{label}</div>
@@ -455,28 +455,28 @@ function DiffSection({ title, rows, kind }: { title: string; rows: DiffRow[]; ki
   return (
     <div>
       <div className="text-sm font-medium mb-2">{title} <span className="text-[var(--fg-4)]">({rows.length})</span></div>
-      <div className="overflow-x-auto rounded border border-[var(--stroke-1)]">
+      <div className="overflow-x-auto rounded-2xl border border-[var(--stroke-1)]">
         <table className="w-full text-sm">
-          <thead className="bg-[var(--elevate-1)]">
+          <thead className="bg-[var(--bg-hover)]">
             <tr className="text-left">
-              <th className="px-3 py-2 font-medium">Campanha</th>
-              <th className="px-3 py-2 font-medium text-right">Investimento</th>
-              <th className="px-3 py-2 font-medium text-right">Impressões</th>
-              <th className="px-3 py-2 font-medium text-right">Conversões</th>
-              {kind === "updated" && <th className="px-3 py-2 font-medium text-right">Δ Investimento</th>}
-              {kind === "updated" && <th className="px-3 py-2 font-medium text-right">Δ Conversões</th>}
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Campanha</th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Investimento</th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Impressões</th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Conversões</th>
+              {kind === "updated" && <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Δ Investimento</th>}
+              {kind === "updated" && <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Δ Conversões</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.platformCampaignId} className="border-t border-[var(--stroke-1)]">
-                <td className="px-3 py-1.5">
+                <td className="px-4 py-3 text-sm">
                   <div className="font-mono text-xs text-[var(--fg-4)]">{r.platformCampaignId}</div>
                   <div className="truncate max-w-md">{r.campaignNameRaw}</div>
                 </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">R$ {r.spend.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{r.impressions.toLocaleString("pt-BR")}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{r.conversions.toLocaleString("pt-BR")}</td>
+                <td className="px-4 py-3 text-right text-sm tabular-nums">R$ {r.spend.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td className="px-4 py-3 text-right text-sm tabular-nums">{r.impressions.toLocaleString("pt-BR")}</td>
+                <td className="px-4 py-3 text-right text-sm tabular-nums">{r.conversions.toLocaleString("pt-BR")}</td>
                 {kind === "updated" && <td className={`px-3 py-1.5 text-right tabular-nums ${pctClass(r.deltaSpendPct)}`}>{pctText(r.deltaSpendPct)}</td>}
                 {kind === "updated" && <td className={`px-3 py-1.5 text-right tabular-nums ${pctClass(r.deltaConversionsPct)}`}>{pctText(r.deltaConversionsPct)}</td>}
               </tr>

@@ -214,13 +214,13 @@ export default function CampaignsTable({ data }: Props) {
   const visibleColCount = visibleCols.size;
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)]">
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="space-y-1">
               <div className="eyebrow text-[var(--fg-3)]">Detalhamento</div>
-              <CardTitle className="text-base font-serif font-medium tracking-tight">Desempenho por Campanha</CardTitle>
+              <CardTitle className="text-base font-medium tracking-tight">Desempenho por Campanha</CardTitle>
               <p className="text-xs text-[var(--fg-3)]">Filtre, agrupe por Objetivo → Veículo → Campanha, ordene e exporte.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -351,7 +351,7 @@ export default function CampaignsTable({ data }: Props) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Layers className="w-3.5 h-3.5" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }} />
                       <span className="eyebrow text-[10px] font-semibold" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>Objetivo</span>
-                      <span className="font-serif text-sm font-medium" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>{objGroup.objectiveName}</span>
+                      <span className="text-sm font-medium" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>{objGroup.objectiveName}</span>
                       <span className="text-[10px] ml-auto tabular-nums" style={{ color: objGroup.objectiveColor ?? "var(--tg-red-deep)" }}>
                         {formatCurrency(objGroup.agg.spend)} · {formatNumber(objGroup.agg.conversions, 0)} conv.
                       </span>

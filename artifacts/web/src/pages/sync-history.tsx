@@ -45,17 +45,17 @@ export default function SyncHistoryPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[var(--elevate-1)] text-left">
+              <thead className="bg-[var(--bg-hover)] text-left">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Origem</th>
-                  <th className="px-3 py-2 font-medium">Cliente</th>
-                  <th className="px-3 py-2 font-medium">Produto</th>
-                  <th className="px-3 py-2 font-medium">Semana</th>
-                  <th className="px-3 py-2 font-medium">Iniciada</th>
-                  <th className="px-3 py-2 font-medium">Concluída</th>
-                  <th className="px-3 py-2 font-medium">Resumo</th>
-                  <th className="px-3 py-2"></th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Status</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Origem</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Cliente</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Produto</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Semana</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Iniciada</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Concluída</th>
+                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Resumo</th>
+                  <th className="px-4 py-3 text-sm"></th>
                 </tr>
               </thead>
               <tbody>
@@ -67,14 +67,14 @@ export default function SyncHistoryPage() {
                   const summary = r.summary as Record<string, unknown> | null | undefined;
                   return (
                     <tr key={r.id} className="border-t border-[var(--stroke-1)]" data-testid={`row-sync-run-${r.id}`}>
-                      <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded ${cls}`}>{statusLabel[r.status] ?? r.status}</span></td>
-                      <td className="px-3 py-2 text-xs">{sourceLabel[r.source] ?? r.source}</td>
-                      <td className="px-3 py-2">{r.clientName ?? "—"}</td>
-                      <td className="px-3 py-2">{r.productName ?? "—"}</td>
-                      <td className="px-3 py-2 text-xs">{r.year && r.isoWeek ? `${r.isoWeek}/${r.year}` : "—"}</td>
-                      <td className="px-3 py-2 text-xs">{fmt(r.startedAt)}</td>
-                      <td className="px-3 py-2 text-xs">{fmt(r.finishedAt)}</td>
-                      <td className="px-3 py-2 text-xs">
+                      <td className="px-4 py-3 text-sm"><span className={`text-xs px-2 py-0.5 rounded ${cls}`}>{statusLabel[r.status] ?? r.status}</span></td>
+                      <td className="px-4 py-3 text-xs">{sourceLabel[r.source] ?? r.source}</td>
+                      <td className="px-4 py-3 text-sm">{r.clientName ?? "—"}</td>
+                      <td className="px-4 py-3 text-sm">{r.productName ?? "—"}</td>
+                      <td className="px-4 py-3 text-xs">{r.year && r.isoWeek ? `${r.isoWeek}/${r.year}` : "—"}</td>
+                      <td className="px-4 py-3 text-xs">{fmt(r.startedAt)}</td>
+                      <td className="px-4 py-3 text-xs">{fmt(r.finishedAt)}</td>
+                      <td className="px-4 py-3 text-xs">
                         {r.errorMessage ? (
                           <span className="text-red-700">{r.errorMessage}</span>
                         ) : summary ? (
@@ -87,7 +87,7 @@ export default function SyncHistoryPage() {
                           </span>
                         ) : "—"}
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-4 py-3 text-right text-sm">
                         <Button size="sm" variant="ghost" onClick={() => setOpenId(r.id)} data-testid={`button-detail-${r.id}`}>Ver detalhes</Button>
                       </td>
                     </tr>
@@ -126,7 +126,7 @@ function RunDetail({ id }: { id: string }) {
         <Field label="Concluída" value={fmt(data.finishedAt)} />
       </div>
       {data.errorMessage && (
-        <div className="bg-red-50 border border-red-200 rounded p-3 text-red-800 text-xs">
+        <div className="bg-[var(--tg-red-wash)] border border-[#F8C9D4] rounded-xl p-3 text-[var(--tg-red-deep)] text-xs">
           <div className="font-medium mb-1">Erro</div>
           {data.errorMessage}
         </div>
@@ -182,7 +182,7 @@ function DiffSections({ summary }: { summary: Record<string, unknown> }) {
   return (
     <div className="space-y-3">
       {totals && (
-        <div className="bg-[var(--elevate-1)] rounded p-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="bg-[var(--bg-hover)] rounded p-3 grid grid-cols-2 md:grid-cols-4 gap-3">
           <Field label="Investimento" value={fmtMoney(totals["spend"])} />
           <Field label="Impressões" value={fmtNum(totals["impressions"])} />
           <Field label="Cliques" value={fmtNum(totals["clicks"])} />
@@ -190,12 +190,12 @@ function DiffSections({ summary }: { summary: Record<string, unknown> }) {
         </div>
       )}
       <div className="grid grid-cols-3 gap-2 text-xs">
-        <div className="bg-emerald-50 border border-emerald-200 rounded p-2"><div className="font-medium text-emerald-800">{newC.length} novas</div></div>
-        <div className="bg-amber-50 border border-amber-200 rounded p-2"><div className="font-medium text-amber-800">{updC.length} atualizadas</div></div>
-        <div className="bg-red-50 border border-red-200 rounded p-2"><div className="font-medium text-red-800">{misC.length} faltantes</div></div>
+        <div className="bg-[#ECFDF5] border border-[#A7F3D0] rounded-xl p-2"><div className="font-medium text-emerald-800">{newC.length} novas</div></div>
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-2"><div className="font-medium text-amber-800">{updC.length} atualizadas</div></div>
+        <div className="bg-[var(--tg-red-wash)] border border-[#F8C9D4] rounded-xl p-2"><div className="font-medium text-[var(--tg-red-deep)]">{misC.length} faltantes</div></div>
       </div>
       {warns.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded p-3">
+        <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3">
           <div className="text-xs font-medium text-amber-800 mb-1">Avisos</div>
           <ul className="text-xs text-amber-900 list-disc pl-4 space-y-0.5">
             {warns.slice(0, 20).map((w, i) => <li key={i}>{w}</li>)}
@@ -211,11 +211,11 @@ function DiffSections({ summary }: { summary: Record<string, unknown> }) {
 
 function DiffTable({ title, rows, variant }: { title: string; rows: DiffRow[]; variant: "new" | "upd" | "mis" }) {
   return (
-    <div className="border border-[var(--stroke-1)] rounded overflow-hidden">
-      <div className="px-3 py-2 bg-[var(--elevate-1)] text-xs font-medium">{title}</div>
+    <div className="border border-[var(--stroke-1)] rounded-2xl overflow-hidden">
+      <div className="px-3 py-2 bg-[var(--bg-hover)] text-xs font-medium">{title}</div>
       <div className="overflow-x-auto max-h-64">
         <table className="w-full text-xs">
-          <thead className="bg-[var(--elevate-1)] text-left sticky top-0">
+          <thead className="bg-[var(--bg-hover)] text-left sticky top-0">
             <tr>
               <th className="px-2 py-1 font-medium">Campanha</th>
               <th className="px-2 py-1 font-medium text-right">Investimento</th>

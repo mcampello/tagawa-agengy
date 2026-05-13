@@ -559,11 +559,11 @@ export default function ClientImport() {
               <Badge variant="outline" className="text-xs tabular-nums">{preview.weekStart} → {preview.weekEnd}</Badge>
               <Badge variant="outline" className="text-xs">{preview.campaigns.length} campanha(s)</Badge>
               {preview.warnings.length > 0 && (
-                <Badge variant="outline" className="text-xs border-[var(--tg-accent-gold)] text-[var(--tg-accent-gold)]">{preview.warnings.length} aviso(s)</Badge>
+                <Badge variant="outline" className="text-xs border-[var(--tg-red)] text-[var(--tg-red)]">{preview.warnings.length} aviso(s)</Badge>
               )}
             </div>
           ) : (
-            <div className="border border-[var(--tg-accent-gold)] rounded-lg bg-[var(--bg-2)] p-4 space-y-4">
+            <div className="border border-[var(--stroke-1)] rounded-2xl bg-white shadow-sm p-4 space-y-4">
               <div>
                 <p className="text-sm font-medium text-[var(--fg-1)]">Período não detectado</p>
                 <p className="text-xs text-[var(--fg-4)] mt-0.5">Selecione o período manualmente.</p>
@@ -625,7 +625,7 @@ export default function ClientImport() {
             return (
               <div className="space-y-2">
                 {blockers.length > 0 && (
-                  <div className="rounded-lg border border-[var(--tg-red)] bg-[var(--tg-red-wash)] p-4">
+                  <div className="rounded-2xl border border-[var(--tg-red)] bg-[var(--tg-red-wash)] p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <AlertTriangle className="w-4 h-4 text-[var(--tg-red-deep)]" />
                       <p className="text-sm font-semibold text-[var(--tg-red-deep)]">
@@ -643,9 +643,9 @@ export default function ClientImport() {
                   </div>
                 )}
                 {warns.length > 0 && (
-                  <div className="rounded-lg border border-[var(--tg-accent-gold)] bg-[var(--bg-2)] p-4">
+                  <div className="rounded-2xl border border-[var(--stroke-1)] bg-white shadow-sm p-4">
                     <div className="flex items-center gap-2 mb-2">
-                      <AlertTriangle className="w-4 h-4 text-[var(--tg-accent-gold)]" />
+                      <AlertTriangle className="w-4 h-4 text-[var(--tg-red)]" />
                       <p className="text-sm font-semibold text-[var(--fg-1)]">
                         {warns.length === 1 ? "1 aviso" : `${warns.length} avisos`}
                       </p>
@@ -674,7 +674,7 @@ export default function ClientImport() {
             </label>
           </div>
 
-          <div className="border border-[var(--stroke-1)] rounded-lg divide-y divide-[var(--stroke-1)]">
+          <div className="border border-[var(--stroke-1)] rounded-2xl divide-y divide-[var(--stroke-1)] overflow-hidden">
             {visibleRows.length === 0 ? (
               <div className="p-6 text-center text-sm text-[var(--fg-3)]">Nenhuma campanha visível.</div>
             ) : visibleRows.map(({ c, i }) => {
@@ -692,7 +692,7 @@ export default function ClientImport() {
                             <CheckCircle2 className="w-3 h-3 mr-1" />Vinculação automática
                           </Badge>
                         ) : c.platformCampaignId ? (
-                          <Badge className="text-[10px] border-transparent bg-[color-mix(in_srgb,var(--tg-accent-gold)_15%,transparent)] text-[var(--tg-accent-gold)]">
+                          <Badge className="text-[10px] border-transparent bg-[color-mix(in_srgb,var(--tg-red)_15%,transparent)] text-[var(--tg-red)]">
                             <Link2 className="w-3 h-3 mr-1" />Nova campanha
                           </Badge>
                         ) : (
@@ -849,7 +849,7 @@ export default function ClientImport() {
       {/* Step 3: Conflict resolution */}
       {step === 3 && (
         <section className="space-y-4 max-w-2xl">
-          <div className="border border-[var(--tg-accent-gold)] bg-[var(--bg-2)] rounded-lg p-4 space-y-2">
+          <div className="border border-[var(--stroke-1)] bg-white rounded-2xl shadow-sm p-4 space-y-2">
             <p className="text-sm font-medium text-[var(--fg-1)]">Já existe importação para esta semana</p>
             <p className="text-xs text-[var(--fg-3)]">Os seguintes produtos já têm dados desta semana/plataforma. Sobrescrever substitui completamente.</p>
             <ul className="text-sm text-[var(--fg-2)] space-y-1 mt-2">

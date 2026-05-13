@@ -169,7 +169,7 @@ export default function ProductCampaigns() {
 
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-serif text-3xl tracking-tight text-[var(--tg-ink)]">Campanhas</h1>
+          <h1 className="text-3xl tracking-tight text-[var(--tg-ink)]">Campanhas</h1>
           <p className="text-sm text-[var(--fg-3)] mt-1">Cadastre, edite e remova campanhas deste produto.</p>
         </div>
         <Button onClick={() => setCreateOpen(true)} className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white">
@@ -177,9 +177,9 @@ export default function ProductCampaigns() {
         </Button>
       </div>
 
-      <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+      <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
         <CardHeader className="pb-2 border-b border-[var(--stroke-1)] flex flex-row items-center justify-between">
-          <CardTitle className="text-base font-serif tracking-tight">{visibleCampaigns ? `${visibleCampaigns.length} campanhas` : "Campanhas"}</CardTitle>
+          <CardTitle className="text-base tracking-tight">{visibleCampaigns ? `${visibleCampaigns.length} campanhas` : "Campanhas"}</CardTitle>
           <label className="flex items-center gap-2 text-xs text-[var(--fg-3)]">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
             Mostrar arquivadas

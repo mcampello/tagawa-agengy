@@ -60,22 +60,22 @@ export default function SyncSettingsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs text-[var(--fg-3)] mb-1">Dia da semana</label>
-              <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]" data-testid="select-day">
+              <select value={day} onChange={(e) => setDay(Number(e.target.value))} className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10" data-testid="select-day">
                 {WEEKDAYS.map((label, idx) => <option key={idx} value={idx}>{label}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-xs text-[var(--fg-3)] mb-1">Hora</label>
-              <input type="number" min={0} max={23} value={hour} onChange={(e) => setHour(Number(e.target.value))} className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]" data-testid="input-hour" />
+              <input type="number" min={0} max={23} value={hour} onChange={(e) => setHour(Number(e.target.value))} className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10" data-testid="input-hour" />
             </div>
             <div>
               <label className="block text-xs text-[var(--fg-3)] mb-1">Minuto</label>
-              <input type="number" min={0} max={59} value={minute} onChange={(e) => setMinute(Number(e.target.value))} className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]" data-testid="input-minute" />
+              <input type="number" min={0} max={59} value={minute} onChange={(e) => setMinute(Number(e.target.value))} className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10" data-testid="input-minute" />
             </div>
           </div>
           <div>
             <label className="block text-xs text-[var(--fg-3)] mb-1">Janela de sincronização</label>
-            <select value={window} onChange={(e) => setWindow(e.target.value)} className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]" data-testid="select-window">
+            <select value={window} onChange={(e) => setWindow(e.target.value)} className="w-full h-11 border border-[var(--stroke-strong)] rounded-xl px-4 bg-white text-sm focus:outline-none focus:border-[var(--fg-1)] focus:ring-2 focus:ring-[var(--fg-1)]/10" data-testid="select-window">
               <option value="previous_week">Semana anterior</option>
               <option value="last_two_weeks">Últimas 2 semanas</option>
               <option value="current_week">Semana atual</option>

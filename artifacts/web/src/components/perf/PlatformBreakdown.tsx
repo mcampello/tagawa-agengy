@@ -10,10 +10,10 @@ export default function PlatformBreakdown({ data }: PlatformBreakdownProps) {
   const totalSpend = data.reduce((acc, curr) => acc + curr.spend, 0);
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none h-full">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] h-full">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)] space-y-1">
         <div className="eyebrow text-[var(--fg-3)]">Distribuição</div>
-        <CardTitle className="text-base font-serif font-medium tracking-tight">Por Plataforma</CardTitle>
+        <CardTitle className="text-base font-medium tracking-tight">Por Plataforma</CardTitle>
         <p className="text-xs text-[var(--fg-3)]">Participação no investimento e custo por plataforma.</p>
       </CardHeader>
       <CardContent className="p-0">

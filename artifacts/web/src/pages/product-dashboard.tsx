@@ -73,11 +73,11 @@ export default function ProductDashboard() {
               <BreadcrumbItem>
                 <BreadcrumbLink asChild><Link href="/clientes">Clientes</Link></BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator className="font-serif" />
+              <BreadcrumbSeparator className="" />
               <BreadcrumbItem>
                 <BreadcrumbLink asChild><Link href={`/clientes/${product?.clientId}/produtos`}>{product?.clientName || '...'}</Link></BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator className="font-serif" />
+              <BreadcrumbSeparator className="" />
               <BreadcrumbItem>
                 <BreadcrumbPage>{product?.name || '...'}</BreadcrumbPage>
               </BreadcrumbItem>
@@ -85,7 +85,7 @@ export default function ProductDashboard() {
           </Breadcrumb>
 
           <div className="space-y-2">
-            <h1 className="font-serif font-medium tracking-tight text-[24px] sm:text-[28px] lg:text-[34px] leading-[1.1] text-[var(--fg-1)]">Painel Analítico</h1>
+            <h1 className="font-medium tracking-tight text-[24px] sm:text-[28px] lg:text-[34px] leading-[1.1] text-[var(--fg-1)]">Painel Analítico</h1>
             <p className="text-sm text-[var(--fg-3)] max-w-prose">Visão detalhada do desempenho de mídia para {product?.name || 'este produto'}.</p>
           </div>
         </div>

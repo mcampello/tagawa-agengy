@@ -5,29 +5,27 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
-" hover-elevate active-elevate-2",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tg-red)]/30 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-           "bg-primary text-primary-foreground border border-primary-border",
+          "bg-[var(--tg-red)] text-white hover:bg-[var(--tg-red-deep)] active:bg-[var(--tg-red-deep)] shadow-none",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm border-destructive-border",
+          "bg-[var(--tg-red-deep)] text-white hover:bg-[#B8164D]",
         outline:
-          // Inherits the current text color. Uses shadow-xs. no shadow on active
-          // No hover state
-          " border [border-color:var(--button-outline)] shadow-xs active:shadow-none ",
+          "border border-[var(--stroke-strong)] bg-white text-[var(--fg-1)] hover:bg-[var(--bg-hover)] hover:border-[var(--fg-1)]",
         secondary:
-          "border bg-secondary text-secondary-foreground border border-secondary-border ",
-        ghost: "border border-transparent",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-[var(--bg-hover)] text-[var(--fg-1)] hover:bg-[#EBEBEB] border border-transparent",
+        ghost:
+          "border border-transparent text-[var(--fg-1)] hover:bg-[var(--bg-hover)]",
+        link: "text-[var(--fg-1)] underline underline-offset-4 hover:text-[var(--tg-red)]",
       },
       size: {
-        default: "min-h-9 px-4 py-2",
-        sm: "min-h-8 rounded-md px-3 text-xs",
-        lg: "min-h-10 rounded-md px-8",
-        icon: "h-9 w-9",
+        default: "min-h-10 px-4 py-2",
+        sm: "min-h-8 rounded-lg px-3 text-xs",
+        lg: "min-h-12 rounded-xl px-6 text-base",
+        icon: "h-10 w-10",
       },
     },
     defaultVariants: {

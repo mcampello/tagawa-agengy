@@ -9,10 +9,10 @@ interface TimeseriesChartProps {
 
 export default function TimeseriesChart({ data }: TimeseriesChartProps) {
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none h-full">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] h-full">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)] space-y-1">
         <div className="eyebrow text-[var(--fg-3)]">Série Temporal</div>
-        <CardTitle className="text-base font-serif font-medium tracking-tight">Evolução do Desempenho</CardTitle>
+        <CardTitle className="text-base font-medium tracking-tight">Evolução do Desempenho</CardTitle>
         <p className="text-xs text-[var(--fg-3)]">Investimento (R$) e conversões (qtd.) ao longo do período.</p>
       </CardHeader>
       <CardContent className="p-5 pt-6 h-[340px]">

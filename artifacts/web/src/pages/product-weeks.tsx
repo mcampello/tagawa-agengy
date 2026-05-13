@@ -64,7 +64,7 @@ export default function ProductWeeks() {
           <BreadcrumbItem>
             <BreadcrumbLink asChild><Link href={`/produtos/${productId}`}>Painel</Link></BreadcrumbLink>
           </BreadcrumbItem>
-          <BreadcrumbSeparator className="font-serif" />
+          <BreadcrumbSeparator className="" />
           <BreadcrumbItem>
             <BreadcrumbPage>Semanas</BreadcrumbPage>
           </BreadcrumbItem>
@@ -83,10 +83,10 @@ export default function ProductWeeks() {
           <Table>
             <TableHeader>
               <TableRow className="border-[var(--stroke-1)] hover:bg-transparent">
-                <TableHead className="font-serif font-medium text-[var(--fg-3)]">Semana</TableHead>
-                <TableHead className="font-serif font-medium text-[var(--fg-3)]">Plataformas</TableHead>
-                <TableHead className="font-serif font-medium text-[var(--fg-3)]">Status</TableHead>
-                <TableHead className="text-right font-serif font-medium text-[var(--fg-3)]">Ação</TableHead>
+                <TableHead className="font-medium text-[var(--fg-3)]">Semana</TableHead>
+                <TableHead className="font-medium text-[var(--fg-3)]">Plataformas</TableHead>
+                <TableHead className="font-medium text-[var(--fg-3)]">Status</TableHead>
+                <TableHead className="text-right font-medium text-[var(--fg-3)]">Ação</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -146,7 +146,7 @@ export default function ProductWeeks() {
       <Dialog open={reasonOpen} onOpenChange={setReasonOpen}>
         <DialogContent className="bg-[var(--bg-3)] border-[var(--stroke-1)] sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Motivo Sem Veiculação</DialogTitle>
+            <DialogTitle className="text-xl">Motivo Sem Veiculação</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Input 

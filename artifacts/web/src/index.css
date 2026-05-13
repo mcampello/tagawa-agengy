@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif+JP:wght@300;400;500;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./styles/colors_and_type.css";
@@ -47,7 +47,7 @@
   --color-chart-4: var(--tg-accent-matcha);
   --color-chart-5: var(--tg-ink-mute);
 
-  --color-sidebar: var(--tg-cream-soft);
+  --color-sidebar: var(--bg-sidebar);
   --color-sidebar-foreground: var(--tg-ink);
   --color-sidebar-border: var(--stroke-1);
   --color-sidebar-primary: var(--tg-red);
@@ -65,15 +65,16 @@
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);
   --radius-lg: var(--r-lg);
-  --radius-xl: var(--r-lg);
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
 }
 
 :root {
-  --button-outline: rgba(26, 21, 18, 0.10);
-  --badge-outline: rgba(26, 21, 18, 0.05);
+  --button-outline: #DDDDDD;
+  --badge-outline: #EBEBEB;
   --opaque-button-border-intensity: -8;
-  --elevate-1: rgba(26, 21, 18, 0.04);
-  --elevate-2: rgba(26, 21, 18, 0.08);
+  --elevate-1: rgba(0, 0, 0, 0.04);
+  --elevate-2: rgba(0, 0, 0, 0.07);
   --radius: var(--r-md);
 
   --shadow-2xs: var(--shadow-1);

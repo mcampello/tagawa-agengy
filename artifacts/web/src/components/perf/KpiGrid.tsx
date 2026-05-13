@@ -42,7 +42,7 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
     }
 
     return (
-      <Card key={label} className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+      <Card key={label} className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
         <CardContent className="p-5">
           <div className="eyebrow mb-3 text-[var(--fg-3)]">{label}</div>
           <div className="flex items-baseline gap-2 min-w-0">
@@ -92,7 +92,7 @@ export default function KpiGrid({ kpis }: KpiGridProps) {
       {groups.map((g) => (
         <div key={g.title} className="space-y-2.5">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-serif text-base font-medium tracking-tight text-[var(--fg-1)]">{g.title}</h2>
+            <h2 className="text-base font-medium tracking-tight text-[var(--fg-1)]">{g.title}</h2>
             <span className="text-xs text-[var(--fg-3)]">{g.subtitle}</span>
           </div>
           <div className="grid gap-4 grid-cols-2 md:grid-cols-4">

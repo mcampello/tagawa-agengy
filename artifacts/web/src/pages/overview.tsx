@@ -16,9 +16,9 @@ function LastMetaSyncWidget() {
   const last = runs?.[0];
   const ok = last?.status === "success" || last?.status === "partial";
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none" data-testid="widget-last-meta-sync">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]" data-testid="widget-last-meta-sync">
       <CardHeader className="pb-2 border-b border-[var(--stroke-1)] flex-row items-center justify-between">
-        <CardTitle className="text-base font-serif tracking-tight flex items-center gap-2">
+        <CardTitle className="text-base tracking-tight flex items-center gap-2">
           <RefreshCw className="w-4 h-4 text-[var(--tg-red)]" /> Última sincronização Meta
         </CardTitle>
         <Link href="/sync"><Button variant="outline" size="sm" data-testid="link-overview-sync">Abrir</Button></Link>
@@ -88,7 +88,7 @@ export default function Overview() {
                 <div className="flex justify-between items-start">
                   <div>
                     <div className="eyebrow mb-1">{card.clientName}</div>
-                    <CardTitle className="text-xl font-serif tracking-tight">{card.productName}</CardTitle>
+                    <CardTitle className="text-xl tracking-tight">{card.productName}</CardTitle>
                   </div>
                   <Badge variant="outline" className={`
                     ${card.statusColor === 'green' ? 'bg-[var(--tg-accent-matcha)]/10 text-[var(--tg-accent-matcha)] border-[var(--tg-accent-matcha)]/20' : ''}

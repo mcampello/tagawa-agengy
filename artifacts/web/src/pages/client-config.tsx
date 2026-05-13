@@ -82,7 +82,7 @@ export default function ClientConfig() {
       </Breadcrumb>
 
       <div>
-        <h1 className="font-serif text-3xl tracking-tight text-[var(--tg-ink)]">Configurações</h1>
+        <h1 className="text-3xl tracking-tight text-[var(--tg-ink)]">Configurações</h1>
         <p className="text-sm text-[var(--fg-3)] mt-1">
           Objetivos e veículos da sua conta — valem para todos os seus clientes. Alterações aqui aparecem imediatamente em {client.name} e em qualquer outro cliente. Arraste para reordenar e clique no ponto colorido para definir uma cor.
         </p>
@@ -146,9 +146,9 @@ function MetaConnectionCard({ clientId, clientName, initialAdAccount, initialAut
   };
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
       <CardHeader className="pb-2 border-b border-[var(--stroke-1)] flex-row items-center justify-between">
-        <CardTitle className="text-base font-serif tracking-tight">Conexão Meta (API direta)</CardTitle>
+        <CardTitle className="text-base tracking-tight">Conexão Meta (API direta)</CardTitle>
         {settings && (() => {
           const s = settings.tokenStatus;
           const cls = s === "ok" ? "bg-emerald-100 text-emerald-700"
@@ -235,9 +235,9 @@ function ScheduleOverrideCard({ clientId, clientName, client }: { clientId: stri
   const handleClear = () => { setDay(""); setHour(""); setMinute(""); setWindowSel(""); };
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
       <CardHeader className="pb-2 border-b border-[var(--stroke-1)]">
-        <CardTitle className="text-base font-serif tracking-tight">Personalizar agendamento</CardTitle>
+        <CardTitle className="text-base tracking-tight">Personalizar agendamento</CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-3">
         <p className="text-xs text-[var(--fg-3)]">Sobrescreve o agendamento global para este cliente. Deixe em branco para usar os valores padrão.</p>
@@ -395,10 +395,10 @@ function ManagedList<T extends Item>({
   };
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
       <CardHeader className="pb-2 border-b border-[var(--stroke-1)] flex flex-row items-center justify-between">
         <div>
-          <CardTitle className="text-base font-serif tracking-tight">{title}</CardTitle>
+          <CardTitle className="text-base tracking-tight">{title}</CardTitle>
           <p className="text-xs text-[var(--fg-3)] mt-1">{helperText}</p>
         </div>
         <Button

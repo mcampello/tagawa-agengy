@@ -70,9 +70,9 @@ export default function Clients() {
         <Table>
           <TableHeader>
             <TableRow className="border-[var(--stroke-1)] hover:bg-transparent">
-              <TableHead className="font-serif font-medium text-[var(--fg-3)]">Nome</TableHead>
-              <TableHead className="font-serif font-medium text-[var(--fg-3)]">Criado em</TableHead>
-              <TableHead className="text-right font-serif font-medium text-[var(--fg-3)]">Ações</TableHead>
+              <TableHead className="font-medium text-[var(--fg-3)]">Nome</TableHead>
+              <TableHead className="font-medium text-[var(--fg-3)]">Criado em</TableHead>
+              <TableHead className="text-right font-medium text-[var(--fg-3)]">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -115,7 +115,7 @@ export default function Clients() {
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="bg-[var(--bg-3)] border-[var(--stroke-1)] sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Novo Cliente</DialogTitle>
+            <DialogTitle className="text-xl">Novo Cliente</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Input 
@@ -137,7 +137,7 @@ export default function Clients() {
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent className="bg-[var(--bg-3)] border-[var(--stroke-1)] sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle className="font-serif text-xl">Editar Cliente</DialogTitle>
+            <DialogTitle className="text-xl">Editar Cliente</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Input 

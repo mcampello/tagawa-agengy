@@ -382,12 +382,12 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-[100dvh] flex w-full bg-[var(--bg-1)] text-[var(--fg-1)]">
       <aside
-        className={`${collapsed ? "w-16" : "w-72"} border-r border-[var(--stroke-1)] flex flex-col bg-[var(--bg-2)] shrink-0 transition-[width] duration-200 ease-out overflow-hidden`}
+        className={`${collapsed ? "w-16" : "w-72"} border-r border-[var(--stroke-1)] flex flex-col bg-white shrink-0 transition-[width] duration-200 ease-out overflow-hidden`}
       >
         <div className={`${collapsed ? "px-3 py-4 flex justify-center" : "p-6 flex items-center justify-between gap-2"}`}>
           {!collapsed && (
             <Link href="/">
-              <img src={`${import.meta.env.BASE_URL}logo-tagawa-red.svg`} alt="Tagawa" className="h-8" />
+              <img src={`${import.meta.env.BASE_URL}logo-tagawa.svg`} alt="Tagawa" className="h-8" />
             </Link>
           )}
           <button
@@ -407,26 +407,26 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
             <Link
               href="/"
               title="Visão Geral"
-              className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === "/" ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+              className={`flex items-center ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} rounded-full transition-colors ${location === "/" ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-semibold" : "text-[var(--fg-1)] hover:bg-[var(--bg-hover)]"}`}
             >
               <BarChart3 className="w-4 h-4 shrink-0" />
-              {!collapsed && <span className="font-medium">Visão Geral</span>}
+              {!collapsed && <span>Visão Geral</span>}
             </Link>
             <Link
               href="/clientes"
               title="Clientes"
-              className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location.startsWith("/clientes") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+              className={`flex items-center ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} rounded-full transition-colors ${location.startsWith("/clientes") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-semibold" : "text-[var(--fg-1)] hover:bg-[var(--bg-hover)]"}`}
             >
               <Users className="w-4 h-4 shrink-0" />
-              {!collapsed && <span className="font-medium">Clientes</span>}
+              {!collapsed && <span>Clientes</span>}
             </Link>
             <Link
               href="/sync"
               title="Sincronização"
-              className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location.startsWith("/sync") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+              className={`flex items-center ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} rounded-full transition-colors ${location.startsWith("/sync") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-semibold" : "text-[var(--fg-1)] hover:bg-[var(--bg-hover)]"}`}
             >
               <RefreshCw className="w-4 h-4 shrink-0" />
-              {!collapsed && <span className="font-medium">Sincronização</span>}
+              {!collapsed && <span>Sincronização</span>}
             </Link>
           </div>
 
@@ -458,18 +458,18 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               <Link
                 href={`/produtos/${productId}/semanas`}
                 title="Semanas"
-                className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === `/produtos/${productId}/semanas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+                className={`flex items-center ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} rounded-full transition-colors ${location === `/produtos/${productId}/semanas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-semibold" : "text-[var(--fg-1)] hover:bg-[var(--bg-hover)]"}`}
               >
                 <CalendarDays className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="font-medium">Semanas</span>}
+                {!collapsed && <span>Semanas</span>}
               </Link>
               <Link
                 href={`/produtos/${productId}/campanhas`}
                 title="Campanhas"
-                className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location === `/produtos/${productId}/campanhas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+                className={`flex items-center ${collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"} rounded-full transition-colors ${location === `/produtos/${productId}/campanhas` ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)] font-semibold" : "text-[var(--fg-1)] hover:bg-[var(--bg-hover)]"}`}
               >
                 <Megaphone className="w-4 h-4 shrink-0" />
-                {!collapsed && <span className="font-medium">Campanhas</span>}
+                {!collapsed && <span>Campanhas</span>}
               </Link>
             </div>
           )}
@@ -494,16 +494,30 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col min-w-0">
+      <main className="flex-1 flex flex-col min-w-0 bg-white">
+        <header className="h-16 border-b border-[var(--stroke-1)] bg-white flex items-center justify-end gap-3 px-6 md:px-10 shrink-0">
+          {user?.email && (
+            <>
+              <span className="text-sm text-[var(--fg-2)] hidden sm:inline">{user.email}</span>
+              <div
+                className="w-9 h-9 rounded-full bg-[var(--tg-red)] text-white flex items-center justify-center text-sm font-semibold shadow-sm"
+                aria-label={`Avatar de ${user.email}`}
+                title={user.email}
+              >
+                {user.email.charAt(0).toUpperCase()}
+              </div>
+            </>
+          )}
+        </header>
         <TokenStatusBanner />
-        <div className="flex-1 p-8 md:p-12 overflow-y-auto">
+        <div className="flex-1 p-6 md:p-10 overflow-y-auto">
           <div className="max-w-[1280px] mx-auto">{children}</div>
         </div>
       </main>
 
       {/* Right-side panel — AI insights & other contextual content. */}
       <aside
-        className={`${rightOpen ? "w-[340px]" : "w-0"} border-l border-[var(--stroke-1)] bg-[var(--bg-2)] shrink-0 transition-[width] duration-200 ease-out overflow-hidden flex flex-col`}
+        className={`${rightOpen ? "w-[340px]" : "w-0"} border-l border-[var(--stroke-1)] bg-white shrink-0 transition-[width] duration-200 ease-out overflow-hidden flex flex-col`}
         aria-hidden={!rightOpen}
       >
         {rightEntry && (

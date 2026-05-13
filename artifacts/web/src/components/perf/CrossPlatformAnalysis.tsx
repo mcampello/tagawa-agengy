@@ -87,10 +87,10 @@ export default function CrossPlatformAnalysis({ campaigns }: Props) {
   if (eligible.length === 0) return null;
 
   return (
-    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
       <CardHeader className="pb-3 border-b border-[var(--stroke-1)] space-y-1">
         <div className="eyebrow text-[var(--fg-3)]">Diagnóstico</div>
-        <CardTitle className="text-base font-serif font-medium tracking-tight">Análise Cruzada</CardTitle>
+        <CardTitle className="text-base font-medium tracking-tight">Análise Cruzada</CardTitle>
         <p className="text-xs text-[var(--fg-3)]">Distribuição de verba, eficiência por campanha e ranking de CPA.</p>
       </CardHeader>
       <CardContent className="p-6 space-y-8">
