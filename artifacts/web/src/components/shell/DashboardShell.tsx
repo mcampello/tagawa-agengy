@@ -2,7 +2,7 @@ import { useAuth } from "@workspace/replit-auth-web";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   BarChart3, Users, LogOut, CalendarDays, Megaphone, Target, Settings,
-  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen, X,
+  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen, X, Home,
 } from "lucide-react";
 import { RightPanelProvider, useRightPanel } from "./RightPanelContext";
 import { Button } from "@/components/ui/button";
@@ -54,18 +54,30 @@ function ClientNode({ client, products, weeksByProduct, activeProductId, activeC
   const [open, setOpen] = useState<boolean>(containsActive);
   const Icon = open ? FolderOpen : Folder;
 
+  const isActiveClient = client.id === activeClientId;
   return (
     <li>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm hover:bg-[var(--elevate-1)] text-[var(--fg-2)]"
-      >
-        {open ? <ChevronDown className="w-3.5 h-3.5 text-[var(--fg-4)]" /> : <ChevronRight className="w-3.5 h-3.5 text-[var(--fg-4)]" />}
-        <Icon className="w-3.5 h-3.5 text-[var(--fg-3)]" />
-        <span className="truncate flex-1 text-left">{client.name}</span>
-        <span className="text-[10px] text-[var(--fg-4)] tabular-nums">{childProducts.length}</span>
-      </button>
+      <div className={`w-full flex items-center rounded-md text-sm text-[var(--fg-2)] ${isActiveClient ? "bg-[var(--elevate-1)]" : "hover:bg-[var(--elevate-1)]"}`}>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 rounded-md"
+        >
+          {open ? <ChevronDown className="w-3.5 h-3.5 text-[var(--fg-4)]" /> : <ChevronRight className="w-3.5 h-3.5 text-[var(--fg-4)]" />}
+          <Icon className="w-3.5 h-3.5 text-[var(--fg-3)]" />
+          <span className="truncate flex-1 text-left">{client.name}</span>
+          <span className="text-[10px] text-[var(--fg-4)] tabular-nums">{childProducts.length}</span>
+        </button>
+        <Link
+          href={`/clientes/${client.id}/produtos`}
+          onClick={(e) => e.stopPropagation()}
+          title="Abrir home do cliente"
+          aria-label="Abrir home do cliente"
+          className="shrink-0 mr-1 p-1 rounded-md text-[var(--fg-4)] hover:text-[var(--fg-1)] hover:bg-[var(--elevate-2)]"
+        >
+          <Home className="w-3.5 h-3.5" />
+        </Link>
+      </div>
       {open && (
         <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--stroke-1)] pl-2">
           <li>
