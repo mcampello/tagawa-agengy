@@ -16,6 +16,8 @@ import {
   getListVehiclesQueryKey,
   ApiError,
   useGetSyncSettings,
+  useUpdateSyncSettings,
+  getGetSyncSettingsQueryKey,
   type Objective,
   type Vehicle,
 } from "@workspace/api-client-react";
@@ -89,6 +91,7 @@ export default function ClientConfig() {
       </div>
 
       <MetaConnectionCard clientId={clientId} clientName={client.name} initialAdAccount={client.metaAdAccountId ?? ""} initialAuto={client.metaAutoSyncEnabled !== false} />
+      <MetaTokenCard />
       <ScheduleOverrideCard clientId={clientId} clientName={client.name} client={client} />
       <ObjectivesCard />
       <VehiclesCard />
@@ -191,6 +194,86 @@ function MetaConnectionCard({ clientId, clientName, initialAdAccount, initialAut
           <Button onClick={handleSave} disabled={saving} data-testid="button-save-meta">
             {saving && <Loader2 className="w-4 h-4 animate-spin mr-1" />}Salvar
           </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MetaTokenCard() {
+  const { data: settings } = useGetSyncSettings();
+  const updateMut = useUpdateSyncSettings();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [token, setToken] = useState("");
+  const configured = settings?.metaSystemUserTokenConfigured ?? false;
+
+  const handleSave = () => {
+    const trimmed = token.trim();
+    updateMut.mutate(
+      { data: { metaSystemUserToken: trimmed === "" ? null : trimmed } },
+      {
+        onSuccess: () => {
+          toast({ title: trimmed ? "Token salvo" : "Token removido" });
+          setToken("");
+          qc.invalidateQueries({ queryKey: getGetSyncSettingsQueryKey() });
+        },
+        onError: (err) => toast({ title: "Erro ao salvar", description: (err as Error).message, variant: "destructive" }),
+      },
+    );
+  };
+
+  return (
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)]">
+      <CardHeader className="pb-2 border-b border-[var(--stroke-1)]">
+        <CardTitle className="text-base tracking-tight">Token Meta (System User)</CardTitle>
+      </CardHeader>
+      <CardContent className="p-4 space-y-3">
+        <p className="text-xs text-[var(--fg-3)]">
+          Token de acesso do System User do Business Manager. Use um token <strong>sem expiração</strong> para evitar quebras na sincronização. O valor fica salvo no banco e vale para todos os seus clientes.
+        </p>
+        <div className="flex items-center gap-2 text-xs">
+          <span className={`px-2 py-0.5 rounded ${configured ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-700"}`}>
+            {configured ? "Token configurado" : "Sem token"}
+          </span>
+          {settings?.tokenStatusMessage && configured && (
+            <span className="text-[var(--fg-4)] truncate">{settings.tokenStatusMessage}</span>
+          )}
+        </div>
+        <div>
+          <label className="block text-xs text-[var(--fg-3)] mb-1">Novo token</label>
+          <Input
+            type="password"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder={configured ? "Cole aqui para substituir o token atual" : "Cole o System User Access Token"}
+            data-testid="input-meta-token"
+            autoComplete="off"
+          />
+        </div>
+        <div className="flex gap-2 pt-1">
+          <Button onClick={handleSave} disabled={updateMut.isPending || token.trim() === ""} data-testid="button-save-meta-token">
+            {updateMut.isPending && <Loader2 className="w-4 h-4 animate-spin mr-1" />}Salvar token
+          </Button>
+          {configured && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setToken("");
+                updateMut.mutate(
+                  { data: { metaSystemUserToken: null } },
+                  {
+                    onSuccess: () => { toast({ title: "Token removido" }); qc.invalidateQueries({ queryKey: getGetSyncSettingsQueryKey() }); },
+                    onError: (err) => toast({ title: "Erro ao remover", description: (err as Error).message, variant: "destructive" }),
+                  },
+                );
+              }}
+              disabled={updateMut.isPending}
+              data-testid="button-clear-meta-token"
+            >
+              Remover token salvo
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

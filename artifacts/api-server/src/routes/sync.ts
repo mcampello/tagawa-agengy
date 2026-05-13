@@ -34,6 +34,12 @@ async function userOwnsClient(userId: string, clientId: string): Promise<boolean
   return !!row;
 }
 
+function tokenIsConfigured(dbToken: string | null | undefined): boolean {
+  if (dbToken && dbToken.trim()) return true;
+  const env = process.env.META_SYSTEM_USER_TOKEN;
+  return !!(env && env.trim());
+}
+
 router.get("/settings/sync", async (req: Request, res: Response) => {
   const s = await getOrCreateSettings(req.user!.id);
   const next = computeNextRunAt(s);
@@ -44,6 +50,7 @@ router.get("/settings/sync", async (req: Request, res: Response) => {
     autoSyncWindow: s.autoSyncWindow,
     timezone: s.timezone,
     metaAllowCsvFallback: s.metaAllowCsvFallback,
+    metaSystemUserTokenConfigured: tokenIsConfigured(s.metaSystemUserToken),
     tokenStatus: s.tokenStatus,
     tokenStatusCheckedAt: s.tokenStatusCheckedAt,
     tokenStatusMessage: s.tokenStatusMessage,
@@ -54,9 +61,15 @@ router.get("/settings/sync", async (req: Request, res: Response) => {
 router.put("/settings/sync", async (req: Request, res: Response) => {
   const body = UpdateSyncSettingsBody.parse(req.body);
   await getOrCreateSettings(req.user!.id);
+  // Normalize token: trim + treat empty string as null (clears the value).
+  const patch: Record<string, unknown> = { ...body, updatedAt: new Date() };
+  if ("metaSystemUserToken" in body) {
+    const t = typeof body.metaSystemUserToken === "string" ? body.metaSystemUserToken.trim() : body.metaSystemUserToken;
+    patch.metaSystemUserToken = t ? t : null;
+  }
   const [updated] = await db
     .update(syncSettingsTable)
-    .set({ ...body, updatedAt: new Date() })
+    .set(patch)
     .where(eq(syncSettingsTable.userId, req.user!.id))
     .returning();
   const next = computeNextRunAt(updated);
@@ -67,6 +80,7 @@ router.put("/settings/sync", async (req: Request, res: Response) => {
     autoSyncWindow: updated.autoSyncWindow,
     timezone: updated.timezone,
     metaAllowCsvFallback: updated.metaAllowCsvFallback,
+    metaSystemUserTokenConfigured: tokenIsConfigured(updated.metaSystemUserToken),
     tokenStatus: updated.tokenStatus,
     tokenStatusCheckedAt: updated.tokenStatusCheckedAt,
     tokenStatusMessage: updated.tokenStatusMessage,
@@ -82,7 +96,7 @@ router.post("/clients/:id/meta/test", async (req: Request, res: Response) => {
   }
   const body = MetaTestBody.parse(req.body ?? {});
   const adAcct = body.metaAdAccountId ?? null;
-  const result = await metaAdapter.testConnection(adAcct);
+  const result = await metaAdapter.testConnection(adAcct, req.user!.id);
   // Update token status snapshot.
   await getOrCreateSettings(req.user!.id);
   await db
@@ -220,7 +234,7 @@ router.post("/imports/from-source/preview", async (req: Request, res: Response) 
       isoWeek: body.isoWeek,
       weekStart: range.start,
       weekEnd: range.end,
-    });
+    }, req.user!.id);
 
     const diff = await buildDiffAgainstLastImport({
       clientId: body.clientId,

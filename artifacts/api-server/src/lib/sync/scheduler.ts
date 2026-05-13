@@ -114,7 +114,7 @@ async function runOneAuto(
   try {
     const fetched = await metaAdapter.fetchCampaignsForRange(client.metaAdAccountId, {
       year, isoWeek, weekStart: range.start, weekEnd: range.end,
-    });
+    }, userId);
     const result = await persistAutoConfirm({
       userId,
       clientId: client.id,
@@ -175,12 +175,12 @@ async function runOneAuto(
 
 async function checkToken() {
   try {
-    const result = await metaAdapter.testConnection(null);
-    const status = result.tokenStatus === "ok" ? "ok" : (result.tokenStatus === "missing" ? "invalid" : result.tokenStatus);
-    // Update each user row explicitly so we never issue a global update
-    // (multi-tenant data integrity).
+    // Token can be per-user (DB) — test each user's row independently so the
+    // chip in the UI reflects that user's actual token, not a shared one.
     const settings = await db.select({ userId: syncSettingsTable.userId }).from(syncSettingsTable);
     for (const s of settings) {
+      const result = await metaAdapter.testConnection(null, s.userId);
+      const status = result.tokenStatus === "ok" ? "ok" : (result.tokenStatus === "missing" ? "invalid" : result.tokenStatus);
       await db
         .update(syncSettingsTable)
         .set({ tokenStatus: status, tokenStatusCheckedAt: new Date(), tokenStatusMessage: result.message })

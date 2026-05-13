@@ -797,6 +797,7 @@ export const GetSyncSettingsResponse = zod.object({
   autoSyncWindow: zod.enum(["previous_week", "last_two_weeks", "current_week"]),
   timezone: zod.string(),
   metaAllowCsvFallback: zod.boolean(),
+  metaSystemUserTokenConfigured: zod.boolean(),
   tokenStatus: zod
     .union([
       zod.literal("ok"),
@@ -839,6 +840,7 @@ export const UpdateSyncSettingsBody = zod.object({
     .enum(["previous_week", "last_two_weeks", "current_week"])
     .optional(),
   metaAllowCsvFallback: zod.boolean().optional(),
+  metaSystemUserToken: zod.string().nullish(),
 });
 
 export const updateSyncSettingsResponseAutoSyncDayOfWeekMin = 0;
@@ -866,6 +868,7 @@ export const UpdateSyncSettingsResponse = zod.object({
   autoSyncWindow: zod.enum(["previous_week", "last_two_weeks", "current_week"]),
   timezone: zod.string(),
   metaAllowCsvFallback: zod.boolean(),
+  metaSystemUserTokenConfigured: zod.boolean(),
   tokenStatus: zod
     .union([
       zod.literal("ok"),

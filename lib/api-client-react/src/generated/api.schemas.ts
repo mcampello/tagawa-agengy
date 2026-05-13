@@ -130,6 +130,7 @@ export interface SyncSettings {
   autoSyncWindow: SyncSettingsAutoSyncWindow;
   timezone: string;
   metaAllowCsvFallback: boolean;
+  metaSystemUserTokenConfigured: boolean;
   /** @nullable */
   tokenStatus?: SyncSettingsTokenStatus;
   /** @nullable */
@@ -167,6 +168,8 @@ export interface UpdateSyncSettingsBody {
   autoSyncMinute?: number;
   autoSyncWindow?: UpdateSyncSettingsBodyAutoSyncWindow;
   metaAllowCsvFallback?: boolean;
+  /** @nullable */
+  metaSystemUserToken?: string | null;
 }
 
 export interface MetaTestBody {

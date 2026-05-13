@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { useGetSyncSettings, useUpdateSyncSettings } from "@workspace/api-client-react";
+import { useGetSyncSettings, useUpdateSyncSettings, getGetSyncSettingsQueryKey } from "@workspace/api-client-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, Settings as SettingsIcon, Loader2 } from "lucide-react";
@@ -36,7 +36,7 @@ export default function SyncSettingsPage() {
       {
         onSuccess: () => {
           toast({ title: "Configurações salvas" });
-          qc.invalidateQueries({ queryKey: ["/settings/sync"] });
+          qc.invalidateQueries({ queryKey: getGetSyncSettingsQueryKey() });
         },
         onError: (err) => toast({ title: "Erro ao salvar", description: (err as Error).message, variant: "destructive" }),
       },

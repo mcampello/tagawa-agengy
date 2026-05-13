@@ -27,6 +27,7 @@ export interface SyncSettings {
   autoSyncWindow: SyncSettingsAutoSyncWindow;
   timezone: string;
   metaAllowCsvFallback: boolean;
+  metaSystemUserTokenConfigured: boolean;
   /** @nullable */
   tokenStatus?: SyncSettingsTokenStatus;
   /** @nullable */

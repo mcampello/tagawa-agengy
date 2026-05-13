@@ -41,6 +41,7 @@ export const syncSettingsTable = pgTable(
     autoSyncWindow: varchar("auto_sync_window", { length: 32 }).notNull().default("previous_week"),
     timezone: varchar("timezone", { length: 64 }).notNull().default("America/Sao_Paulo"),
     metaAllowCsvFallback: boolean("meta_allow_csv_fallback").notNull().default(false),
+    metaSystemUserToken: text("meta_system_user_token"),
     tokenStatus: varchar("token_status", { length: 24 }),
     tokenStatusCheckedAt: timestamp("token_status_checked_at", { withTimezone: true }),
     tokenStatusMessage: text("token_status_message"),

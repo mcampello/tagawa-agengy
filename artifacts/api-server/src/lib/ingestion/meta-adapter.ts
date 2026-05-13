@@ -59,7 +59,24 @@ interface MetaPagedResponse<T> {
   error?: { message: string; code: number; type?: string };
 }
 
-function getToken(): string | null {
+async function getToken(userId?: string): Promise<string | null> {
+  // Prefer per-user DB-stored token (editable via UI) over env var.
+  // SECURITY: only read DB token when we have a specific userId — never do a
+  // global scan, otherwise we could hand a different tenant's token to a
+  // caller that didn't authenticate as that user.
+  if (userId) {
+    try {
+      const { db, syncSettingsTable } = await import("@workspace/db");
+      const { eq } = await import("drizzle-orm");
+      const rows = await db
+        .select({ t: syncSettingsTable.metaSystemUserToken })
+        .from(syncSettingsTable)
+        .where(eq(syncSettingsTable.userId, userId));
+      for (const r of rows) {
+        if (r.t && r.t.trim()) return r.t.trim();
+      }
+    } catch { /* fall back to env */ }
+  }
   const t = process.env.META_SYSTEM_USER_TOKEN;
   return t && t.trim() ? t.trim() : null;
 }
@@ -135,8 +152,8 @@ export class MetaAdapter implements IngestionAdapter {
     }
   }
 
-  async testConnection(adAccountId: string | null): Promise<IngestionTestResult> {
-    const token = getToken();
+  async testConnection(adAccountId: string | null, userId?: string): Promise<IngestionTestResult> {
+    const token = await getToken(userId);
     if (!token) {
       return {
         ok: false,
@@ -193,12 +210,12 @@ export class MetaAdapter implements IngestionAdapter {
 
   // Convenience alias matching the IngestionAdapter contract; for Meta the
   // insights are merged into fetchCampaignsForRange already.
-  async fetchInsightsForRange(adAccountId: string, range: FetchRange): Promise<IngestionFetchResult> {
-    return this.fetchCampaignsForRange(adAccountId, range);
+  async fetchInsightsForRange(adAccountId: string, range: FetchRange, userId?: string): Promise<IngestionFetchResult> {
+    return this.fetchCampaignsForRange(adAccountId, range, userId);
   }
 
-  async fetchCampaignsForRange(adAccountId: string, range: FetchRange): Promise<IngestionFetchResult> {
-    const token = getToken();
+  async fetchCampaignsForRange(adAccountId: string, range: FetchRange, userId?: string): Promise<IngestionFetchResult> {
+    const token = await getToken(userId);
     if (!token) {
       throw new TokenInvalidError("Token do Sistema Meta não configurado (META_SYSTEM_USER_TOKEN).");
     }

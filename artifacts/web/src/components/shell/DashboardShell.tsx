@@ -88,7 +88,7 @@ function ClientNode({ client, products, weeksByProduct, activeProductId, activeC
               className="flex items-center gap-2 px-2 py-1 rounded-md text-xs text-[var(--fg-3)] hover:bg-[var(--elevate-1)]"
             >
               <Settings className="w-3 h-3 text-[var(--fg-4)]" />
-              Objetivos & Veículos
+              Configurações
             </Link>
           </li>
           {childProducts.map((p) => (

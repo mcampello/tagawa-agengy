@@ -25,4 +25,6 @@ export interface UpdateSyncSettingsBody {
   autoSyncMinute?: number;
   autoSyncWindow?: UpdateSyncSettingsBodyAutoSyncWindow;
   metaAllowCsvFallback?: boolean;
+  /** @nullable */
+  metaSystemUserToken?: string | null;
 }

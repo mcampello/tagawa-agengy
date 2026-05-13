@@ -742,11 +742,12 @@ components:
         autoSyncWindow: { type: string, enum: [previous_week, last_two_weeks, current_week] }
         timezone: { type: string }
         metaAllowCsvFallback: { type: boolean }
+        metaSystemUserTokenConfigured: { type: boolean }
         tokenStatus: { type: [string, "null"], enum: [ok, expiring_soon, invalid, null] }
         tokenStatusCheckedAt: { type: [string, "null"], format: date-time }
         tokenStatusMessage: { type: [string, "null"] }
         nextRunAt: { type: [string, "null"], format: date-time }
-      required: [autoSyncDayOfWeek, autoSyncHour, autoSyncMinute, autoSyncWindow, timezone, metaAllowCsvFallback]
+      required: [autoSyncDayOfWeek, autoSyncHour, autoSyncMinute, autoSyncWindow, timezone, metaAllowCsvFallback, metaSystemUserTokenConfigured]
 
     UpdateSyncSettingsBody:
       type: object
@@ -756,6 +757,7 @@ components:
         autoSyncMinute: { type: integer, minimum: 0, maximum: 59 }
         autoSyncWindow: { type: string, enum: [previous_week, last_two_weeks, current_week] }
         metaAllowCsvFallback: { type: boolean }
+        metaSystemUserToken: { type: [string, "null"] }
 
     MetaTestBody:
       type: object
