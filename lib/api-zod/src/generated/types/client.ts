@@ -10,5 +10,16 @@ export interface Client {
   id: string;
   userId: string;
   name: string;
+  /** @nullable */
+  metaAdAccountId?: string | null;
+  metaAutoSyncEnabled: boolean;
+  /** @nullable */
+  syncOverrideDayOfWeek?: number | null;
+  /** @nullable */
+  syncOverrideHour?: number | null;
+  /** @nullable */
+  syncOverrideMinute?: number | null;
+  /** @nullable */
+  syncOverrideWindow?: string | null;
   createdAt: Date;
 }

@@ -11,6 +11,7 @@ import weeksRouter from "./weeks";
 import performanceRouter from "./performance";
 import insightsRouter from "./insights";
 import overviewRouter from "./overview";
+import syncRouter from "./sync";
 
 const router: IRouter = Router();
 
@@ -26,5 +27,6 @@ router.use(weeksRouter);
 router.use(performanceRouter);
 router.use(insightsRouter);
 router.use(overviewRouter);
+router.use(syncRouter);
 
 export default router;

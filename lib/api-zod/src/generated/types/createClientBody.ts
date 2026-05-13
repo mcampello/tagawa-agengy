@@ -9,4 +9,27 @@
 export interface CreateClientBody {
   /** @minLength 1 */
   name: string;
+  /** @nullable */
+  metaAdAccountId?: string | null;
+  metaAutoSyncEnabled?: boolean;
+  /**
+   * @minimum 0
+   * @maximum 6
+   * @nullable
+   */
+  syncOverrideDayOfWeek?: number | null;
+  /**
+   * @minimum 0
+   * @maximum 23
+   * @nullable
+   */
+  syncOverrideHour?: number | null;
+  /**
+   * @minimum 0
+   * @maximum 59
+   * @nullable
+   */
+  syncOverrideMinute?: number | null;
+  /** @nullable */
+  syncOverrideWindow?: string | null;
 }

@@ -41,20 +41,28 @@ import type {
   ListCampaignsParams,
   ListImportsParams,
   ListProductsParams,
+  ListSyncRunsParams,
   ListWeeksParams,
+  MetaTestBody,
+  MetaTestResponse,
   Objective,
   OkResponse,
   OverviewCard,
   PerformanceBundle,
   PersistAlertsBody,
+  PreviewFromSourceBody,
+  PreviewFromSourceResponse,
   PreviewImportBody,
   PreviewImportResponse,
   Product,
   ReorderBody,
   SuggestImportBindingBody,
   SuggestImportBindingResponse,
+  SyncRun,
+  SyncSettings,
   UpdateCampaignBody,
   UpdateObjectiveBody,
+  UpdateSyncSettingsBody,
   UpdateVehicleBody,
   UpdateWeekStatusBody,
   Vehicle,
@@ -2913,6 +2921,486 @@ export function useGetOverview<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+export const getGetSyncSettingsUrl = () => {
+  return `/api/settings/sync`;
+};
+
+export const getSyncSettings = async (
+  options?: RequestInit,
+): Promise<SyncSettings> => {
+  return customFetch<SyncSettings>(getGetSyncSettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSyncSettingsQueryKey = () => {
+  return [`/api/settings/sync`] as const;
+};
+
+export const getGetSyncSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSyncSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSyncSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSyncSettingsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSyncSettings>>> = ({
+    signal,
+  }) => getSyncSettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSyncSettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSyncSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSyncSettings>>
+>;
+export type GetSyncSettingsQueryError = ErrorType<unknown>;
+
+export function useGetSyncSettings<
+  TData = Awaited<ReturnType<typeof getSyncSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSyncSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSyncSettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getUpdateSyncSettingsUrl = () => {
+  return `/api/settings/sync`;
+};
+
+export const updateSyncSettings = async (
+  updateSyncSettingsBody: UpdateSyncSettingsBody,
+  options?: RequestInit,
+): Promise<SyncSettings> => {
+  return customFetch<SyncSettings>(getUpdateSyncSettingsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateSyncSettingsBody),
+  });
+};
+
+export const getUpdateSyncSettingsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSyncSettings>>,
+    TError,
+    { data: BodyType<UpdateSyncSettingsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSyncSettings>>,
+  TError,
+  { data: BodyType<UpdateSyncSettingsBody> },
+  TContext
+> => {
+  const mutationKey = ["updateSyncSettings"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSyncSettings>>,
+    { data: BodyType<UpdateSyncSettingsBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateSyncSettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSyncSettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateSyncSettings>>
+>;
+export type UpdateSyncSettingsMutationBody = BodyType<UpdateSyncSettingsBody>;
+export type UpdateSyncSettingsMutationError = ErrorType<unknown>;
+
+export const useUpdateSyncSettings = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSyncSettings>>,
+    TError,
+    { data: BodyType<UpdateSyncSettingsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateSyncSettings>>,
+  TError,
+  { data: BodyType<UpdateSyncSettingsBody> },
+  TContext
+> => {
+  return useMutation(getUpdateSyncSettingsMutationOptions(options));
+};
+
+export const getTestMetaConnectionUrl = (id: string) => {
+  return `/api/clients/${id}/meta/test`;
+};
+
+export const testMetaConnection = async (
+  id: string,
+  metaTestBody?: MetaTestBody,
+  options?: RequestInit,
+): Promise<MetaTestResponse> => {
+  return customFetch<MetaTestResponse>(getTestMetaConnectionUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(metaTestBody),
+  });
+};
+
+export const getTestMetaConnectionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testMetaConnection>>,
+    TError,
+    { id: string; data: BodyType<MetaTestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testMetaConnection>>,
+  TError,
+  { id: string; data: BodyType<MetaTestBody> },
+  TContext
+> => {
+  const mutationKey = ["testMetaConnection"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testMetaConnection>>,
+    { id: string; data: BodyType<MetaTestBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return testMetaConnection(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TestMetaConnectionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof testMetaConnection>>
+>;
+export type TestMetaConnectionMutationBody = BodyType<MetaTestBody>;
+export type TestMetaConnectionMutationError = ErrorType<unknown>;
+
+export const useTestMetaConnection = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testMetaConnection>>,
+    TError,
+    { id: string; data: BodyType<MetaTestBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof testMetaConnection>>,
+  TError,
+  { id: string; data: BodyType<MetaTestBody> },
+  TContext
+> => {
+  return useMutation(getTestMetaConnectionMutationOptions(options));
+};
+
+export const getListSyncRunsUrl = (params?: ListSyncRunsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/sync-runs?${stringifiedParams}`
+    : `/api/sync-runs`;
+};
+
+export const listSyncRuns = async (
+  params?: ListSyncRunsParams,
+  options?: RequestInit,
+): Promise<SyncRun[]> => {
+  return customFetch<SyncRun[]>(getListSyncRunsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSyncRunsQueryKey = (params?: ListSyncRunsParams) => {
+  return [`/api/sync-runs`, ...(params ? [params] : [])] as const;
+};
+
+export const getListSyncRunsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSyncRuns>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListSyncRunsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSyncRuns>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSyncRunsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSyncRuns>>> = ({
+    signal,
+  }) => listSyncRuns(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSyncRuns>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSyncRunsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSyncRuns>>
+>;
+export type ListSyncRunsQueryError = ErrorType<unknown>;
+
+export function useListSyncRuns<
+  TData = Awaited<ReturnType<typeof listSyncRuns>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListSyncRunsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSyncRuns>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSyncRunsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetSyncRunUrl = (id: string) => {
+  return `/api/sync-runs/${id}`;
+};
+
+export const getSyncRun = async (
+  id: string,
+  options?: RequestInit,
+): Promise<SyncRun> => {
+  return customFetch<SyncRun>(getGetSyncRunUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSyncRunQueryKey = (id: string) => {
+  return [`/api/sync-runs/${id}`] as const;
+};
+
+export const getGetSyncRunQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSyncRun>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSyncRun>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSyncRunQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSyncRun>>> = ({
+    signal,
+  }) => getSyncRun(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSyncRun>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSyncRunQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSyncRun>>
+>;
+export type GetSyncRunQueryError = ErrorType<unknown>;
+
+export function useGetSyncRun<
+  TData = Awaited<ReturnType<typeof getSyncRun>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSyncRun>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSyncRunQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getPreviewImportFromSourceUrl = () => {
+  return `/api/imports/from-source/preview`;
+};
+
+export const previewImportFromSource = async (
+  previewFromSourceBody: PreviewFromSourceBody,
+  options?: RequestInit,
+): Promise<PreviewFromSourceResponse> => {
+  return customFetch<PreviewFromSourceResponse>(
+    getPreviewImportFromSourceUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(previewFromSourceBody),
+    },
+  );
+};
+
+export const getPreviewImportFromSourceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewImportFromSource>>,
+    TError,
+    { data: BodyType<PreviewFromSourceBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewImportFromSource>>,
+  TError,
+  { data: BodyType<PreviewFromSourceBody> },
+  TContext
+> => {
+  const mutationKey = ["previewImportFromSource"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewImportFromSource>>,
+    { data: BodyType<PreviewFromSourceBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewImportFromSource(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewImportFromSourceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewImportFromSource>>
+>;
+export type PreviewImportFromSourceMutationBody =
+  BodyType<PreviewFromSourceBody>;
+export type PreviewImportFromSourceMutationError = ErrorType<unknown>;
+
+export const usePreviewImportFromSource = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewImportFromSource>>,
+    TError,
+    { data: BodyType<PreviewFromSourceBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof previewImportFromSource>>,
+  TError,
+  { data: BodyType<PreviewFromSourceBody> },
+  TContext
+> => {
+  return useMutation(getPreviewImportFromSourceMutationOptions(options));
+};
 
 export const getPreviewImportUrl = () => {
   return `/api/imports/preview`;

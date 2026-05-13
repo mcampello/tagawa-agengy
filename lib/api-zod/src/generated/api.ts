@@ -50,18 +50,57 @@ export const ListClientsResponseItem = zod.object({
   id: zod.string(),
   userId: zod.string(),
   name: zod.string(),
+  metaAdAccountId: zod.string().nullish(),
+  metaAutoSyncEnabled: zod.boolean(),
+  syncOverrideDayOfWeek: zod.number().nullish(),
+  syncOverrideHour: zod.number().nullish(),
+  syncOverrideMinute: zod.number().nullish(),
+  syncOverrideWindow: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const ListClientsResponse = zod.array(ListClientsResponseItem);
 
+export const createClientBodySyncOverrideDayOfWeekMin = 0;
+export const createClientBodySyncOverrideDayOfWeekMax = 6;
+
+export const createClientBodySyncOverrideHourMin = 0;
+export const createClientBodySyncOverrideHourMax = 23;
+
+export const createClientBodySyncOverrideMinuteMin = 0;
+export const createClientBodySyncOverrideMinuteMax = 59;
+
 export const CreateClientBody = zod.object({
   name: zod.string().min(1),
+  metaAdAccountId: zod.string().nullish(),
+  metaAutoSyncEnabled: zod.boolean().optional(),
+  syncOverrideDayOfWeek: zod
+    .number()
+    .min(createClientBodySyncOverrideDayOfWeekMin)
+    .max(createClientBodySyncOverrideDayOfWeekMax)
+    .nullish(),
+  syncOverrideHour: zod
+    .number()
+    .min(createClientBodySyncOverrideHourMin)
+    .max(createClientBodySyncOverrideHourMax)
+    .nullish(),
+  syncOverrideMinute: zod
+    .number()
+    .min(createClientBodySyncOverrideMinuteMin)
+    .max(createClientBodySyncOverrideMinuteMax)
+    .nullish(),
+  syncOverrideWindow: zod.string().nullish(),
 });
 
 export const CreateClientResponse = zod.object({
   id: zod.string(),
   userId: zod.string(),
   name: zod.string(),
+  metaAdAccountId: zod.string().nullish(),
+  metaAutoSyncEnabled: zod.boolean(),
+  syncOverrideDayOfWeek: zod.number().nullish(),
+  syncOverrideHour: zod.number().nullish(),
+  syncOverrideMinute: zod.number().nullish(),
+  syncOverrideWindow: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -69,14 +108,47 @@ export const UpdateClientParams = zod.object({
   id: zod.coerce.string(),
 });
 
+export const updateClientBodySyncOverrideDayOfWeekMin = 0;
+export const updateClientBodySyncOverrideDayOfWeekMax = 6;
+
+export const updateClientBodySyncOverrideHourMin = 0;
+export const updateClientBodySyncOverrideHourMax = 23;
+
+export const updateClientBodySyncOverrideMinuteMin = 0;
+export const updateClientBodySyncOverrideMinuteMax = 59;
+
 export const UpdateClientBody = zod.object({
   name: zod.string().min(1),
+  metaAdAccountId: zod.string().nullish(),
+  metaAutoSyncEnabled: zod.boolean().optional(),
+  syncOverrideDayOfWeek: zod
+    .number()
+    .min(updateClientBodySyncOverrideDayOfWeekMin)
+    .max(updateClientBodySyncOverrideDayOfWeekMax)
+    .nullish(),
+  syncOverrideHour: zod
+    .number()
+    .min(updateClientBodySyncOverrideHourMin)
+    .max(updateClientBodySyncOverrideHourMax)
+    .nullish(),
+  syncOverrideMinute: zod
+    .number()
+    .min(updateClientBodySyncOverrideMinuteMin)
+    .max(updateClientBodySyncOverrideMinuteMax)
+    .nullish(),
+  syncOverrideWindow: zod.string().nullish(),
 });
 
 export const UpdateClientResponse = zod.object({
   id: zod.string(),
   userId: zod.string(),
   name: zod.string(),
+  metaAdAccountId: zod.string().nullish(),
+  metaAutoSyncEnabled: zod.boolean(),
+  syncOverrideDayOfWeek: zod.number().nullish(),
+  syncOverrideHour: zod.number().nullish(),
+  syncOverrideMinute: zod.number().nullish(),
+  syncOverrideWindow: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -699,6 +771,366 @@ export const GetOverviewResponseItem = zod.object({
   statusColor: zod.enum(["green", "yellow", "gray", "red"]),
 });
 export const GetOverviewResponse = zod.array(GetOverviewResponseItem);
+
+export const getSyncSettingsResponseAutoSyncDayOfWeekMin = 0;
+export const getSyncSettingsResponseAutoSyncDayOfWeekMax = 6;
+
+export const getSyncSettingsResponseAutoSyncHourMin = 0;
+export const getSyncSettingsResponseAutoSyncHourMax = 23;
+
+export const getSyncSettingsResponseAutoSyncMinuteMin = 0;
+export const getSyncSettingsResponseAutoSyncMinuteMax = 59;
+
+export const GetSyncSettingsResponse = zod.object({
+  autoSyncDayOfWeek: zod
+    .number()
+    .min(getSyncSettingsResponseAutoSyncDayOfWeekMin)
+    .max(getSyncSettingsResponseAutoSyncDayOfWeekMax),
+  autoSyncHour: zod
+    .number()
+    .min(getSyncSettingsResponseAutoSyncHourMin)
+    .max(getSyncSettingsResponseAutoSyncHourMax),
+  autoSyncMinute: zod
+    .number()
+    .min(getSyncSettingsResponseAutoSyncMinuteMin)
+    .max(getSyncSettingsResponseAutoSyncMinuteMax),
+  autoSyncWindow: zod.enum(["previous_week", "last_two_weeks", "current_week"]),
+  timezone: zod.string(),
+  metaAllowCsvFallback: zod.boolean(),
+  tokenStatus: zod
+    .union([
+      zod.literal("ok"),
+      zod.literal("expiring_soon"),
+      zod.literal("invalid"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  tokenStatusCheckedAt: zod.coerce.date().nullish(),
+  tokenStatusMessage: zod.string().nullish(),
+  nextRunAt: zod.coerce.date().nullish(),
+});
+
+export const updateSyncSettingsBodyAutoSyncDayOfWeekMin = 0;
+export const updateSyncSettingsBodyAutoSyncDayOfWeekMax = 6;
+
+export const updateSyncSettingsBodyAutoSyncHourMin = 0;
+export const updateSyncSettingsBodyAutoSyncHourMax = 23;
+
+export const updateSyncSettingsBodyAutoSyncMinuteMin = 0;
+export const updateSyncSettingsBodyAutoSyncMinuteMax = 59;
+
+export const UpdateSyncSettingsBody = zod.object({
+  autoSyncDayOfWeek: zod
+    .number()
+    .min(updateSyncSettingsBodyAutoSyncDayOfWeekMin)
+    .max(updateSyncSettingsBodyAutoSyncDayOfWeekMax)
+    .optional(),
+  autoSyncHour: zod
+    .number()
+    .min(updateSyncSettingsBodyAutoSyncHourMin)
+    .max(updateSyncSettingsBodyAutoSyncHourMax)
+    .optional(),
+  autoSyncMinute: zod
+    .number()
+    .min(updateSyncSettingsBodyAutoSyncMinuteMin)
+    .max(updateSyncSettingsBodyAutoSyncMinuteMax)
+    .optional(),
+  autoSyncWindow: zod
+    .enum(["previous_week", "last_two_weeks", "current_week"])
+    .optional(),
+  metaAllowCsvFallback: zod.boolean().optional(),
+});
+
+export const updateSyncSettingsResponseAutoSyncDayOfWeekMin = 0;
+export const updateSyncSettingsResponseAutoSyncDayOfWeekMax = 6;
+
+export const updateSyncSettingsResponseAutoSyncHourMin = 0;
+export const updateSyncSettingsResponseAutoSyncHourMax = 23;
+
+export const updateSyncSettingsResponseAutoSyncMinuteMin = 0;
+export const updateSyncSettingsResponseAutoSyncMinuteMax = 59;
+
+export const UpdateSyncSettingsResponse = zod.object({
+  autoSyncDayOfWeek: zod
+    .number()
+    .min(updateSyncSettingsResponseAutoSyncDayOfWeekMin)
+    .max(updateSyncSettingsResponseAutoSyncDayOfWeekMax),
+  autoSyncHour: zod
+    .number()
+    .min(updateSyncSettingsResponseAutoSyncHourMin)
+    .max(updateSyncSettingsResponseAutoSyncHourMax),
+  autoSyncMinute: zod
+    .number()
+    .min(updateSyncSettingsResponseAutoSyncMinuteMin)
+    .max(updateSyncSettingsResponseAutoSyncMinuteMax),
+  autoSyncWindow: zod.enum(["previous_week", "last_two_weeks", "current_week"]),
+  timezone: zod.string(),
+  metaAllowCsvFallback: zod.boolean(),
+  tokenStatus: zod
+    .union([
+      zod.literal("ok"),
+      zod.literal("expiring_soon"),
+      zod.literal("invalid"),
+      zod.literal(null),
+    ])
+    .nullish(),
+  tokenStatusCheckedAt: zod.coerce.date().nullish(),
+  tokenStatusMessage: zod.string().nullish(),
+  nextRunAt: zod.coerce.date().nullish(),
+});
+
+export const TestMetaConnectionParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const TestMetaConnectionBody = zod.object({
+  metaAdAccountId: zod.string().nullish(),
+});
+
+export const TestMetaConnectionResponse = zod.object({
+  ok: zod.boolean(),
+  accountName: zod.string().nullish(),
+  accountId: zod.string().nullish(),
+  currency: zod.string().nullish(),
+  tokenStatus: zod.enum(["ok", "expiring_soon", "invalid", "missing"]),
+  message: zod.string().nullish(),
+});
+
+export const ListSyncRunsQueryParams = zod.object({
+  clientId: zod.coerce.string().optional(),
+  productId: zod.coerce.string().optional(),
+  status: zod.coerce.string().optional(),
+  source: zod.coerce.string().optional(),
+  limit: zod.coerce.number().optional(),
+});
+
+export const ListSyncRunsResponseItem = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  clientId: zod.string().nullish(),
+  clientName: zod.string().nullish(),
+  productId: zod.string().nullish(),
+  productName: zod.string().nullish(),
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  year: zod.number().nullish(),
+  isoWeek: zod.number().nullish(),
+  source: zod.enum(["manual", "auto", "dry_run"]),
+  triggeredBy: zod.string().nullish(),
+  startedAt: zod.coerce.date(),
+  finishedAt: zod.coerce.date().nullish(),
+  status: zod.enum(["running", "success", "failed", "partial"]),
+  summary: zod.unknown().optional(),
+  errorMessage: zod.string().nullish(),
+});
+export const ListSyncRunsResponse = zod.array(ListSyncRunsResponseItem);
+
+export const GetSyncRunParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetSyncRunResponse = zod.object({
+  id: zod.string(),
+  userId: zod.string(),
+  clientId: zod.string().nullish(),
+  clientName: zod.string().nullish(),
+  productId: zod.string().nullish(),
+  productName: zod.string().nullish(),
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  year: zod.number().nullish(),
+  isoWeek: zod.number().nullish(),
+  source: zod.enum(["manual", "auto", "dry_run"]),
+  triggeredBy: zod.string().nullish(),
+  startedAt: zod.coerce.date(),
+  finishedAt: zod.coerce.date().nullish(),
+  status: zod.enum(["running", "success", "failed", "partial"]),
+  summary: zod.unknown().optional(),
+  errorMessage: zod.string().nullish(),
+});
+
+export const PreviewImportFromSourceBody = zod.object({
+  clientId: zod.string(),
+  productId: zod.string().nullish(),
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  year: zod.number(),
+  isoWeek: zod.number(),
+  dryRun: zod.boolean().optional(),
+});
+
+export const previewImportFromSourceResponseExistingObjectivesItemUsageCountMin = 0;
+
+export const previewImportFromSourceResponseExistingVehiclesItemUsageCountMin = 0;
+
+export const PreviewImportFromSourceResponse = zod.object({
+  platform: zod.enum(["meta", "google", "tiktok"]),
+  isoWeek: zod.number(),
+  year: zod.number(),
+  weekStart: zod.string(),
+  weekEnd: zod.string(),
+  periodStart: zod.string(),
+  periodEnd: zod.string(),
+  warnings: zod.array(zod.string()),
+  campaigns: zod.array(
+    zod.object({
+      platformCampaignId: zod.string().nullish(),
+      campaignNameRaw: zod.string(),
+      ignoredByDefault: zod.boolean(),
+      status: zod.string().nullish(),
+      metrics: zod.object({
+        platformCampaignId: zod.string().nullish(),
+        campaignNameRaw: zod.string(),
+        status: zod.string().nullish(),
+        spend: zod.number(),
+        impressions: zod.number(),
+        clicks: zod.number(),
+        ctr: zod.number().nullish(),
+        cpm: zod.number().nullish(),
+        cpc: zod.number().nullish(),
+        conversions: zod.number(),
+        costPerConversion: zod.number().nullish(),
+        reach: zod.number().nullish(),
+        budget: zod.number().nullish(),
+      }),
+      existingCampaign: zod
+        .union([
+          zod.object({
+            id: zod.string(),
+            name: zod.string(),
+            productId: zod.string(),
+            productName: zod.string(),
+            objectiveId: zod.string(),
+            objectiveName: zod.string(),
+            vehicleId: zod.string(),
+            vehicleName: zod.string(),
+          }),
+          zod.null(),
+        ])
+        .optional(),
+    }),
+  ),
+  existingProducts: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+    }),
+  ),
+  existingObjectives: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      isArchived: zod.boolean(),
+      sortOrder: zod
+        .number()
+        .describe("Manual sort position; lower values render first."),
+      color: zod
+        .string()
+        .nullish()
+        .describe(
+          "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+        ),
+      createdAt: zod.coerce.date(),
+      usageCount: zod
+        .number()
+        .min(previewImportFromSourceResponseExistingObjectivesItemUsageCountMin)
+        .describe("Number of campaigns currently referencing this objective."),
+    }),
+  ),
+  existingVehicles: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      isArchived: zod.boolean(),
+      sortOrder: zod
+        .number()
+        .describe("Manual sort position; lower values render first."),
+      color: zod
+        .string()
+        .nullish()
+        .describe(
+          "Optional hex color (e.g. #B4161B) used by badges and tree branches.",
+        ),
+      createdAt: zod.coerce.date(),
+      usageCount: zod
+        .number()
+        .min(previewImportFromSourceResponseExistingVehiclesItemUsageCountMin)
+        .describe("Number of campaigns currently referencing this vehicle."),
+    }),
+  ),
+  diff: zod.object({
+    newCampaigns: zod.array(
+      zod.object({
+        platformCampaignId: zod.string(),
+        campaignNameRaw: zod.string(),
+        spend: zod.number(),
+        impressions: zod.number(),
+        clicks: zod.number(),
+        conversions: zod.number(),
+        prevSpend: zod.number().nullish(),
+        prevImpressions: zod.number().nullish(),
+        prevClicks: zod.number().nullish(),
+        prevConversions: zod.number().nullish(),
+        deltaSpendPct: zod.number().nullish(),
+        deltaImpressionsPct: zod.number().nullish(),
+        deltaConversionsPct: zod.number().nullish(),
+        status: zod.string().nullish(),
+        prevStatus: zod.string().nullish(),
+        budget: zod.number().nullish(),
+        prevBudget: zod.number().nullish(),
+      }),
+    ),
+    updatedCampaigns: zod.array(
+      zod.object({
+        platformCampaignId: zod.string(),
+        campaignNameRaw: zod.string(),
+        spend: zod.number(),
+        impressions: zod.number(),
+        clicks: zod.number(),
+        conversions: zod.number(),
+        prevSpend: zod.number().nullish(),
+        prevImpressions: zod.number().nullish(),
+        prevClicks: zod.number().nullish(),
+        prevConversions: zod.number().nullish(),
+        deltaSpendPct: zod.number().nullish(),
+        deltaImpressionsPct: zod.number().nullish(),
+        deltaConversionsPct: zod.number().nullish(),
+        status: zod.string().nullish(),
+        prevStatus: zod.string().nullish(),
+        budget: zod.number().nullish(),
+        prevBudget: zod.number().nullish(),
+      }),
+    ),
+    missingCampaigns: zod.array(
+      zod.object({
+        platformCampaignId: zod.string(),
+        campaignNameRaw: zod.string(),
+        spend: zod.number(),
+        impressions: zod.number(),
+        clicks: zod.number(),
+        conversions: zod.number(),
+        prevSpend: zod.number().nullish(),
+        prevImpressions: zod.number().nullish(),
+        prevClicks: zod.number().nullish(),
+        prevConversions: zod.number().nullish(),
+        deltaSpendPct: zod.number().nullish(),
+        deltaImpressionsPct: zod.number().nullish(),
+        deltaConversionsPct: zod.number().nullish(),
+        status: zod.string().nullish(),
+        prevStatus: zod.string().nullish(),
+        budget: zod.number().nullish(),
+        prevBudget: zod.number().nullish(),
+      }),
+    ),
+    warnings: zod.array(zod.string()),
+    totals: zod.object({
+      spend: zod.number(),
+      impressions: zod.number(),
+      clicks: zod.number(),
+      conversions: zod.number(),
+    }),
+    baselineYear: zod.number().nullish(),
+    baselineIsoWeek: zod.number().nullish(),
+  }),
+  syncRunId: zod.string().nullish(),
+});
 
 export const PreviewImportBody = zod.object({
   clientId: zod.string(),

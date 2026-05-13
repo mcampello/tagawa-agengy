@@ -1,8 +1,10 @@
 import { useAuth } from "@workspace/replit-auth-web";
+import { useGetSyncSettings } from "@workspace/api-client-react";
+import { AlertTriangle } from "lucide-react";
 import { Link, useLocation, useRoute } from "wouter";
 import {
   BarChart3, Users, LogOut, CalendarDays, Megaphone, Target, Settings,
-  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen, X, Home,
+  ChevronRight, ChevronDown, Folder, FolderOpen, PanelLeftClose, PanelLeftOpen, X, Home, RefreshCw,
 } from "lucide-react";
 import { RightPanelProvider, useRightPanel } from "./RightPanelContext";
 import { Button } from "@/components/ui/button";
@@ -285,6 +287,29 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function TokenStatusBanner() {
+  const { data: s } = useGetSyncSettings();
+  if (!s) return null;
+  const status = s.tokenStatus;
+  if (status !== "invalid" && status !== "expiring_soon") return null;
+  const isInvalid = status === "invalid";
+  return (
+    <div
+      data-testid="banner-token-status"
+      className={`px-4 py-2 text-sm flex items-center justify-between gap-3 border-b ${isInvalid ? "bg-red-50 border-red-200 text-red-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <AlertTriangle className="w-4 h-4 shrink-0" />
+        <span className="truncate">
+          {isInvalid ? "Token Meta inválido — sincronização automática parada." : "Token Meta expirando em breve."}
+          {s.tokenStatusMessage ? ` ${s.tokenStatusMessage}` : ""}
+        </span>
+      </div>
+      <Link href="/sync/configuracoes" className="underline shrink-0 font-medium">Atualizar</Link>
+    </div>
+  );
+}
+
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { logout, user } = useAuth();
   const [location] = useLocation();
@@ -395,6 +420,14 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               <Users className="w-4 h-4 shrink-0" />
               {!collapsed && <span className="font-medium">Clientes</span>}
             </Link>
+            <Link
+              href="/sync"
+              title="Sincronização"
+              className={`flex items-center ${collapsed ? "justify-center px-0 py-2" : "gap-3 px-2 py-2"} rounded-md transition-colors ${location.startsWith("/sync") ? "bg-[var(--tg-red-wash)] text-[var(--tg-red-deep)]" : "hover:bg-[var(--elevate-1)]"}`}
+            >
+              <RefreshCw className="w-4 h-4 shrink-0" />
+              {!collapsed && <span className="font-medium">Sincronização</span>}
+            </Link>
           </div>
 
           {!collapsed && (
@@ -462,6 +495,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0">
+        <TokenStatusBanner />
         <div className="flex-1 p-8 md:p-12 overflow-y-auto">
           <div className="max-w-[1280px] mx-auto">{children}</div>
         </div>

@@ -17,11 +17,22 @@ router.get("/clients", async (req: Request, res: Response) => {
   res.json(rows);
 });
 
+function clientWritableFields(body: ReturnType<typeof CreateClientBody.parse>) {
+  const out: Record<string, unknown> = { name: body.name };
+  if (body.metaAdAccountId !== undefined) out.metaAdAccountId = body.metaAdAccountId;
+  if (body.metaAutoSyncEnabled !== undefined) out.metaAutoSyncEnabled = body.metaAutoSyncEnabled;
+  if (body.syncOverrideDayOfWeek !== undefined) out.syncOverrideDayOfWeek = body.syncOverrideDayOfWeek;
+  if (body.syncOverrideHour !== undefined) out.syncOverrideHour = body.syncOverrideHour;
+  if (body.syncOverrideMinute !== undefined) out.syncOverrideMinute = body.syncOverrideMinute;
+  if (body.syncOverrideWindow !== undefined) out.syncOverrideWindow = body.syncOverrideWindow;
+  return out;
+}
+
 router.post("/clients", async (req: Request, res: Response) => {
   const body = CreateClientBody.parse(req.body);
   const [row] = await db
     .insert(clientsTable)
-    .values({ userId: req.user!.id, name: body.name })
+    .values({ userId: req.user!.id, name: body.name, ...clientWritableFields(body) })
     .returning();
   // Objetivos e veículos são listas globais da conta (do usuário) e não são
   // semeadas por cliente — o novo cliente já enxerga as listas existentes.
@@ -32,7 +43,7 @@ router.patch("/clients/:id", async (req: Request, res: Response) => {
   const body = CreateClientBody.parse(req.body);
   const [row] = await db
     .update(clientsTable)
-    .set({ name: body.name })
+    .set(clientWritableFields(body))
     .where(and(eq(clientsTable.id, String(req.params.id)), eq(clientsTable.userId, req.user!.id)))
     .returning();
   if (!row) { res.status(404).json({ error: "Not found" }); return; }

@@ -24,4 +24,10 @@ export type {
   OverviewCard,
   AutoInsightsResponse,
   AutoInsightsResponseInsightsItem,
+  SyncSettings,
+  MetaTestResponse,
+  SyncRun,
+  PreviewFromSourceResponse,
+  PreviewFromSourceDiff,
+  DiffCampaign,
 } from "./generated/types";

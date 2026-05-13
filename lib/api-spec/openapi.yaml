@@ -19,6 +19,7 @@ tags:
   - name: performance
   - name: insights
   - name: overview
+  - name: sync
 paths:
   /healthz:
     get:
@@ -519,6 +520,96 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/OverviewCard" }
 
+  /settings/sync:
+    get:
+      operationId: getSyncSettings
+      tags: [sync]
+      responses:
+        "200":
+          description: Sync settings for the authenticated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncSettings" }
+    put:
+      operationId: updateSyncSettings
+      tags: [sync]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSyncSettingsBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncSettings" }
+
+  /clients/{id}/meta/test:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    post:
+      operationId: testMetaConnection
+      tags: [sync]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MetaTestBody" }
+      responses:
+        "200":
+          description: Connection test result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MetaTestResponse" }
+
+  /sync-runs:
+    get:
+      operationId: listSyncRuns
+      tags: [sync]
+      parameters:
+        - { in: query, name: clientId, schema: { type: string } }
+        - { in: query, name: productId, schema: { type: string } }
+        - { in: query, name: status, schema: { type: string } }
+        - { in: query, name: source, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer } }
+      responses:
+        "200":
+          description: Sync runs history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SyncRun" }
+  /sync-runs/{id}:
+    parameters:
+      - { in: path, name: id, required: true, schema: { type: string } }
+    get:
+      operationId: getSyncRun
+      tags: [sync]
+      responses:
+        "200":
+          description: Sync run detail with snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncRun" }
+
+  /imports/from-source/preview:
+    post:
+      operationId: previewImportFromSource
+      tags: [sync]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreviewFromSourceBody" }
+      responses:
+        "200":
+          description: Preview of campaigns fetched from the platform API + diff vs last import
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PreviewFromSourceResponse" }
+
   /imports/preview:
     post:
       operationId: previewImport
@@ -621,13 +712,177 @@ components:
         id: { type: string }
         userId: { type: string }
         name: { type: string }
+        metaAdAccountId: { type: [string, "null"] }
+        metaAutoSyncEnabled: { type: boolean }
+        syncOverrideDayOfWeek: { type: [integer, "null"] }
+        syncOverrideHour: { type: [integer, "null"] }
+        syncOverrideMinute: { type: [integer, "null"] }
+        syncOverrideWindow: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
-      required: [id, userId, name, createdAt]
+      required: [id, userId, name, metaAutoSyncEnabled, createdAt]
 
     CreateClientBody:
       type: object
-      properties: { name: { type: string, minLength: 1 } }
+      properties:
+        name: { type: string, minLength: 1 }
+        metaAdAccountId: { type: [string, "null"] }
+        metaAutoSyncEnabled: { type: boolean }
+        syncOverrideDayOfWeek: { type: [integer, "null"], minimum: 0, maximum: 6 }
+        syncOverrideHour: { type: [integer, "null"], minimum: 0, maximum: 23 }
+        syncOverrideMinute: { type: [integer, "null"], minimum: 0, maximum: 59 }
+        syncOverrideWindow: { type: [string, "null"] }
       required: [name]
+
+    SyncSettings:
+      type: object
+      properties:
+        autoSyncDayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+        autoSyncHour: { type: integer, minimum: 0, maximum: 23 }
+        autoSyncMinute: { type: integer, minimum: 0, maximum: 59 }
+        autoSyncWindow: { type: string, enum: [previous_week, last_two_weeks, current_week] }
+        timezone: { type: string }
+        metaAllowCsvFallback: { type: boolean }
+        tokenStatus: { type: [string, "null"], enum: [ok, expiring_soon, invalid, null] }
+        tokenStatusCheckedAt: { type: [string, "null"], format: date-time }
+        tokenStatusMessage: { type: [string, "null"] }
+        nextRunAt: { type: [string, "null"], format: date-time }
+      required: [autoSyncDayOfWeek, autoSyncHour, autoSyncMinute, autoSyncWindow, timezone, metaAllowCsvFallback]
+
+    UpdateSyncSettingsBody:
+      type: object
+      properties:
+        autoSyncDayOfWeek: { type: integer, minimum: 0, maximum: 6 }
+        autoSyncHour: { type: integer, minimum: 0, maximum: 23 }
+        autoSyncMinute: { type: integer, minimum: 0, maximum: 59 }
+        autoSyncWindow: { type: string, enum: [previous_week, last_two_weeks, current_week] }
+        metaAllowCsvFallback: { type: boolean }
+
+    MetaTestBody:
+      type: object
+      properties:
+        metaAdAccountId: { type: [string, "null"] }
+
+    MetaTestResponse:
+      type: object
+      properties:
+        ok: { type: boolean }
+        accountName: { type: [string, "null"] }
+        accountId: { type: [string, "null"] }
+        currency: { type: [string, "null"] }
+        tokenStatus: { type: string, enum: [ok, expiring_soon, invalid, missing] }
+        message: { type: [string, "null"] }
+      required: [ok, tokenStatus]
+
+    SyncRun:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        clientId: { type: [string, "null"] }
+        clientName: { type: [string, "null"] }
+        productId: { type: [string, "null"] }
+        productName: { type: [string, "null"] }
+        platform: { $ref: "#/components/schemas/Platform" }
+        year: { type: [integer, "null"] }
+        isoWeek: { type: [integer, "null"] }
+        source: { type: string, enum: [manual, auto, dry_run] }
+        triggeredBy: { type: [string, "null"] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, "null"], format: date-time }
+        status: { type: string, enum: [running, success, failed, partial] }
+        summary: {}
+        errorMessage: { type: [string, "null"] }
+      required: [id, userId, platform, source, startedAt, status]
+
+    PreviewFromSourceBody:
+      type: object
+      properties:
+        clientId: { type: string }
+        productId: { type: [string, "null"] }
+        platform: { $ref: "#/components/schemas/Platform" }
+        year: { type: integer }
+        isoWeek: { type: integer }
+        dryRun: { type: boolean }
+      required: [clientId, platform, year, isoWeek]
+
+    DiffCampaign:
+      type: object
+      properties:
+        platformCampaignId: { type: string }
+        campaignNameRaw: { type: string }
+        spend: { type: number }
+        impressions: { type: integer }
+        clicks: { type: integer }
+        conversions: { type: number }
+        prevSpend: { type: [number, "null"] }
+        prevImpressions: { type: [integer, "null"] }
+        prevClicks: { type: [integer, "null"] }
+        prevConversions: { type: [number, "null"] }
+        deltaSpendPct: { type: [number, "null"] }
+        deltaImpressionsPct: { type: [number, "null"] }
+        deltaConversionsPct: { type: [number, "null"] }
+        status: { type: [string, "null"] }
+        prevStatus: { type: [string, "null"] }
+        budget: { type: [number, "null"] }
+        prevBudget: { type: [number, "null"] }
+      required: [platformCampaignId, campaignNameRaw, spend, impressions, clicks, conversions]
+
+    PreviewFromSourceDiff:
+      type: object
+      properties:
+        newCampaigns:
+          type: array
+          items: { $ref: "#/components/schemas/DiffCampaign" }
+        updatedCampaigns:
+          type: array
+          items: { $ref: "#/components/schemas/DiffCampaign" }
+        missingCampaigns:
+          type: array
+          items: { $ref: "#/components/schemas/DiffCampaign" }
+        warnings:
+          type: array
+          items: { type: string }
+        totals:
+          type: object
+          properties:
+            spend: { type: number }
+            impressions: { type: integer }
+            clicks: { type: integer }
+            conversions: { type: number }
+          required: [spend, impressions, clicks, conversions]
+        baselineYear: { type: [integer, "null"] }
+        baselineIsoWeek: { type: [integer, "null"] }
+      required: [newCampaigns, updatedCampaigns, missingCampaigns, warnings, totals]
+
+    PreviewFromSourceResponse:
+      type: object
+      properties:
+        platform: { $ref: "#/components/schemas/Platform" }
+        isoWeek: { type: integer }
+        year: { type: integer }
+        weekStart: { type: string }
+        weekEnd: { type: string }
+        periodStart: { type: string }
+        periodEnd: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+        campaigns:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewImportCampaign" }
+        existingProducts:
+          type: array
+          items: { $ref: "#/components/schemas/PreviewProduct" }
+        existingObjectives:
+          type: array
+          items: { $ref: "#/components/schemas/Objective" }
+        existingVehicles:
+          type: array
+          items: { $ref: "#/components/schemas/Vehicle" }
+        diff: { $ref: "#/components/schemas/PreviewFromSourceDiff" }
+        syncRunId: { type: [string, "null"] }
+      required: [platform, isoWeek, year, weekStart, weekEnd, periodStart, periodEnd, warnings, campaigns, existingProducts, existingObjectives, existingVehicles, diff]
+
 
     Product:
       type: object

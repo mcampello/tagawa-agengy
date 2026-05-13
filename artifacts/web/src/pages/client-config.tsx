@@ -15,6 +15,7 @@ import {
   getListObjectivesQueryKey,
   getListVehiclesQueryKey,
   ApiError,
+  useGetSyncSettings,
   type Objective,
   type Vehicle,
 } from "@workspace/api-client-react";
@@ -87,9 +88,195 @@ export default function ClientConfig() {
         </p>
       </div>
 
+      <MetaConnectionCard clientId={clientId} clientName={client.name} initialAdAccount={client.metaAdAccountId ?? ""} initialAuto={client.metaAutoSyncEnabled !== false} />
+      <ScheduleOverrideCard clientId={clientId} clientName={client.name} client={client} />
       <ObjectivesCard />
       <VehiclesCard />
     </div>
+  );
+}
+
+function MetaConnectionCard({ clientId, clientName, initialAdAccount, initialAuto }: { clientId: string; clientName: string; initialAdAccount: string; initialAuto: boolean }) {
+  const [adAccount, setAdAccount] = useState(initialAdAccount);
+  const [autoSync, setAutoSync] = useState(initialAuto);
+  const [testing, setTesting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; accountName: string | null; message: string | null } | null>(null);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  // Persistent token health chip + last verification timestamp pulled from
+  // the global sync_settings row (updated by the scheduler hourly token check
+  // and by manual /clients/:id/meta/test calls).
+  const { data: settings } = useGetSyncSettings();
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/clients/${clientId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ name: clientName, metaAdAccountId: adAccount.trim() || null, metaAutoSyncEnabled: autoSync }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      qc.invalidateQueries({ queryKey: ["/clients"] });
+      toast({ title: "Conexão Meta salva" });
+    } catch (err) {
+      toast({ title: "Erro ao salvar", description: (err as Error).message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  const handleTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/clients/${clientId}/meta/test`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ metaAdAccountId: adAccount.trim() || null }),
+      });
+      const data = await res.json();
+      setTestResult(data);
+      if (data.ok) toast({ title: "Conexão OK", description: data.accountName ?? "Token válido" });
+      else toast({ title: "Falha na conexão", description: data.message ?? "", variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Erro de rede", description: (err as Error).message, variant: "destructive" });
+    } finally { setTesting(false); }
+  };
+
+  return (
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+      <CardHeader className="pb-2 border-b border-[var(--stroke-1)] flex-row items-center justify-between">
+        <CardTitle className="text-base font-serif tracking-tight">Conexão Meta (API direta)</CardTitle>
+        {settings && (() => {
+          const s = settings.tokenStatus;
+          const cls = s === "ok" ? "bg-emerald-100 text-emerald-700"
+            : s === "expiring_soon" ? "bg-amber-100 text-amber-800"
+            : s === "invalid" ? "bg-red-100 text-red-800"
+            : "bg-slate-100 text-slate-700";
+          const label = s === "ok" ? "Token OK"
+            : s === "expiring_soon" ? "Token expirando"
+            : s === "invalid" ? "Token inválido"
+            : "Token não verificado";
+          const ts = settings.tokenStatusCheckedAt
+            ? new Date(settings.tokenStatusCheckedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+            : null;
+          return (
+            <div className="flex flex-col items-end gap-0.5" data-testid="chip-token-health">
+              <span className={`text-xs px-2 py-0.5 rounded ${cls}`}>{label}</span>
+              {ts && <span className="text-[10px] text-[var(--fg-4)]">verificado {ts}</span>}
+            </div>
+          );
+        })()}
+      </CardHeader>
+      <CardContent className="p-4 space-y-3">
+        <div>
+          <label className="block text-xs text-[var(--fg-3)] mb-1">ID da conta de anúncios (ex.: act_123456789)</label>
+          <Input value={adAccount} onChange={(e) => setAdAccount(e.target.value)} placeholder="act_..." data-testid="input-meta-ad-account" />
+        </div>
+        <div className="flex items-center gap-2">
+          <input id="autoSync" type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} data-testid="checkbox-auto-sync" />
+          <label htmlFor="autoSync" className="text-sm">Sincronizar automaticamente conforme agendamento global</label>
+        </div>
+        {testResult && (
+          <div className={`text-xs rounded p-2 ${testResult.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>
+            {testResult.ok ? `✓ ${testResult.accountName ?? "Token válido"}` : `✗ ${testResult.message ?? "Falha"}`}
+          </div>
+        )}
+        <div className="flex gap-2 pt-1">
+          <Button variant="outline" onClick={handleTest} disabled={testing} data-testid="button-test-meta">
+            {testing && <Loader2 className="w-4 h-4 animate-spin mr-1" />}Testar conexão
+          </Button>
+          <Button onClick={handleSave} disabled={saving} data-testid="button-save-meta">
+            {saving && <Loader2 className="w-4 h-4 animate-spin mr-1" />}Salvar
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ScheduleOverrideCard({ clientId, clientName, client }: { clientId: string; clientName: string; client: { metaAutoSyncEnabled?: boolean; metaAdAccountId?: string | null; syncOverrideDayOfWeek?: number | null; syncOverrideHour?: number | null; syncOverrideMinute?: number | null; syncOverrideWindow?: string | null } }) {
+  const [day, setDay] = useState<string>(client.syncOverrideDayOfWeek == null ? "" : String(client.syncOverrideDayOfWeek));
+  const [hour, setHour] = useState<string>(client.syncOverrideHour == null ? "" : String(client.syncOverrideHour));
+  const [minute, setMinute] = useState<string>(client.syncOverrideMinute == null ? "" : String(client.syncOverrideMinute));
+  const [windowSel, setWindowSel] = useState<string>(client.syncOverrideWindow ?? "");
+  const [saving, setSaving] = useState(false);
+  const { toast } = useToast();
+  const qc = useQueryClient();
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const body: Record<string, unknown> = {
+        name: clientName,
+        metaAdAccountId: client.metaAdAccountId ?? null,
+        metaAutoSyncEnabled: client.metaAutoSyncEnabled !== false,
+        syncOverrideDayOfWeek: day === "" ? null : Number(day),
+        syncOverrideHour: hour === "" ? null : Number(hour),
+        syncOverrideMinute: minute === "" ? null : Number(minute),
+        syncOverrideWindow: windowSel === "" ? null : windowSel,
+      };
+      const res = await fetch(`${import.meta.env.BASE_URL.replace(/\/$/, "")}/api/clients/${clientId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      qc.invalidateQueries({ queryKey: ["/clients"] });
+      toast({ title: "Agendamento personalizado salvo" });
+    } catch (err) {
+      toast({ title: "Erro ao salvar", description: (err as Error).message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  const handleClear = () => { setDay(""); setHour(""); setMinute(""); setWindowSel(""); };
+
+  return (
+    <Card className="border-[var(--stroke-1)] bg-[var(--bg-2)] shadow-none">
+      <CardHeader className="pb-2 border-b border-[var(--stroke-1)]">
+        <CardTitle className="text-base font-serif tracking-tight">Personalizar agendamento</CardTitle>
+      </CardHeader>
+      <CardContent className="p-4 space-y-3">
+        <p className="text-xs text-[var(--fg-3)]">Sobrescreve o agendamento global para este cliente. Deixe em branco para usar os valores padrão.</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-xs text-[var(--fg-3)] mb-1">Dia da semana</label>
+            <select value={day} onChange={(e) => setDay(e.target.value)} className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]" data-testid="select-override-day">
+              <option value="">— padrão —</option>
+              {["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"].map((label, i) => (
+                <option key={i} value={i}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--fg-3)] mb-1">Hora</label>
+            <Input type="number" min={0} max={23} value={hour} onChange={(e) => setHour(e.target.value)} placeholder="—" data-testid="input-override-hour" />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--fg-3)] mb-1">Minuto</label>
+            <Input type="number" min={0} max={59} value={minute} onChange={(e) => setMinute(e.target.value)} placeholder="—" data-testid="input-override-minute" />
+          </div>
+          <div>
+            <label className="block text-xs text-[var(--fg-3)] mb-1">Janela</label>
+            <select value={windowSel} onChange={(e) => setWindowSel(e.target.value)} className="w-full border rounded-md px-2 py-1.5 bg-[var(--bg-1)]" data-testid="select-override-window">
+              <option value="">— padrão —</option>
+              <option value="previous_week">Semana anterior</option>
+              <option value="last_two_weeks">Últimas 2 semanas</option>
+              <option value="current_week">Semana atual</option>
+            </select>
+          </div>
+        </div>
+        <div className="flex gap-2 pt-1">
+          <Button variant="outline" onClick={handleClear} data-testid="button-clear-override">Limpar</Button>
+          <Button onClick={handleSave} disabled={saving} data-testid="button-save-override">
+            {saving && <Loader2 className="w-4 h-4 animate-spin mr-1" />}Salvar
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 

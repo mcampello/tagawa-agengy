@@ -15,6 +15,9 @@ import ClientImport from "./pages/client-import";
 import ProductWeeks from "./pages/product-weeks";
 import ProductCampaigns from "./pages/product-campaigns";
 import ClientConfig from "./pages/client-config";
+import SyncPage from "./pages/sync";
+import SyncHistoryPage from "./pages/sync-history";
+import SyncSettingsPage from "./pages/sync-settings";
 
 import { DashboardShell } from "./components/shell/DashboardShell";
 import { Loader2 } from "lucide-react";
@@ -46,6 +49,9 @@ function Router() {
             <Switch>
               <Route path="/" component={Overview} />
               <Route path="/clientes" component={Clients} />
+              <Route path="/sync" component={SyncPage} />
+              <Route path="/sync/historico" component={SyncHistoryPage} />
+              <Route path="/sync/configuracoes" component={SyncSettingsPage} />
               <Route path="/clientes/:clientId/produtos" component={Products} />
               <Route path="/clientes/:clientId/configuracoes" component={ClientConfig} />
               <Route path="/clientes/:clientId/importar" component={ClientImport} />

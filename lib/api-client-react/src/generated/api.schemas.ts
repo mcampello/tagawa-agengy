@@ -47,25 +47,309 @@ export interface Client {
   id: string;
   userId: string;
   name: string;
+  /** @nullable */
+  metaAdAccountId?: string | null;
+  metaAutoSyncEnabled: boolean;
+  /** @nullable */
+  syncOverrideDayOfWeek?: number | null;
+  /** @nullable */
+  syncOverrideHour?: number | null;
+  /** @nullable */
+  syncOverrideMinute?: number | null;
+  /** @nullable */
+  syncOverrideWindow?: string | null;
   createdAt: string;
 }
 
 export interface CreateClientBody {
   /** @minLength 1 */
   name: string;
+  /** @nullable */
+  metaAdAccountId?: string | null;
+  metaAutoSyncEnabled?: boolean;
+  /**
+   * @minimum 0
+   * @maximum 6
+   * @nullable
+   */
+  syncOverrideDayOfWeek?: number | null;
+  /**
+   * @minimum 0
+   * @maximum 23
+   * @nullable
+   */
+  syncOverrideHour?: number | null;
+  /**
+   * @minimum 0
+   * @maximum 59
+   * @nullable
+   */
+  syncOverrideMinute?: number | null;
+  /** @nullable */
+  syncOverrideWindow?: string | null;
 }
 
-export interface Product {
+export type SyncSettingsAutoSyncWindow =
+  (typeof SyncSettingsAutoSyncWindow)[keyof typeof SyncSettingsAutoSyncWindow];
+
+export const SyncSettingsAutoSyncWindow = {
+  previous_week: "previous_week",
+  last_two_weeks: "last_two_weeks",
+  current_week: "current_week",
+} as const;
+
+/**
+ * @nullable
+ */
+export type SyncSettingsTokenStatus =
+  | (typeof SyncSettingsTokenStatus)[keyof typeof SyncSettingsTokenStatus]
+  | null;
+
+export const SyncSettingsTokenStatus = {
+  ok: "ok",
+  expiring_soon: "expiring_soon",
+  invalid: "invalid",
+} as const;
+
+export interface SyncSettings {
+  /**
+   * @minimum 0
+   * @maximum 6
+   */
+  autoSyncDayOfWeek: number;
+  /**
+   * @minimum 0
+   * @maximum 23
+   */
+  autoSyncHour: number;
+  /**
+   * @minimum 0
+   * @maximum 59
+   */
+  autoSyncMinute: number;
+  autoSyncWindow: SyncSettingsAutoSyncWindow;
+  timezone: string;
+  metaAllowCsvFallback: boolean;
+  /** @nullable */
+  tokenStatus?: SyncSettingsTokenStatus;
+  /** @nullable */
+  tokenStatusCheckedAt?: string | null;
+  /** @nullable */
+  tokenStatusMessage?: string | null;
+  /** @nullable */
+  nextRunAt?: string | null;
+}
+
+export type UpdateSyncSettingsBodyAutoSyncWindow =
+  (typeof UpdateSyncSettingsBodyAutoSyncWindow)[keyof typeof UpdateSyncSettingsBodyAutoSyncWindow];
+
+export const UpdateSyncSettingsBodyAutoSyncWindow = {
+  previous_week: "previous_week",
+  last_two_weeks: "last_two_weeks",
+  current_week: "current_week",
+} as const;
+
+export interface UpdateSyncSettingsBody {
+  /**
+   * @minimum 0
+   * @maximum 6
+   */
+  autoSyncDayOfWeek?: number;
+  /**
+   * @minimum 0
+   * @maximum 23
+   */
+  autoSyncHour?: number;
+  /**
+   * @minimum 0
+   * @maximum 59
+   */
+  autoSyncMinute?: number;
+  autoSyncWindow?: UpdateSyncSettingsBodyAutoSyncWindow;
+  metaAllowCsvFallback?: boolean;
+}
+
+export interface MetaTestBody {
+  /** @nullable */
+  metaAdAccountId?: string | null;
+}
+
+export type MetaTestResponseTokenStatus =
+  (typeof MetaTestResponseTokenStatus)[keyof typeof MetaTestResponseTokenStatus];
+
+export const MetaTestResponseTokenStatus = {
+  ok: "ok",
+  expiring_soon: "expiring_soon",
+  invalid: "invalid",
+  missing: "missing",
+} as const;
+
+export interface MetaTestResponse {
+  ok: boolean;
+  /** @nullable */
+  accountName?: string | null;
+  /** @nullable */
+  accountId?: string | null;
+  /** @nullable */
+  currency?: string | null;
+  tokenStatus: MetaTestResponseTokenStatus;
+  /** @nullable */
+  message?: string | null;
+}
+
+export type SyncRunSource = (typeof SyncRunSource)[keyof typeof SyncRunSource];
+
+export const SyncRunSource = {
+  manual: "manual",
+  auto: "auto",
+  dry_run: "dry_run",
+} as const;
+
+export type SyncRunStatus = (typeof SyncRunStatus)[keyof typeof SyncRunStatus];
+
+export const SyncRunStatus = {
+  running: "running",
+  success: "success",
+  failed: "failed",
+  partial: "partial",
+} as const;
+
+export interface SyncRun {
   id: string;
-  clientId: string;
-  clientName?: string;
-  name: string;
-  createdAt: string;
+  userId: string;
+  /** @nullable */
+  clientId?: string | null;
+  /** @nullable */
+  clientName?: string | null;
+  /** @nullable */
+  productId?: string | null;
+  /** @nullable */
+  productName?: string | null;
+  platform: Platform;
+  /** @nullable */
+  year?: number | null;
+  /** @nullable */
+  isoWeek?: number | null;
+  source: SyncRunSource;
+  /** @nullable */
+  triggeredBy?: string | null;
+  startedAt: string;
+  /** @nullable */
+  finishedAt?: string | null;
+  status: SyncRunStatus;
+  summary?: unknown;
+  /** @nullable */
+  errorMessage?: string | null;
 }
 
-export interface CreateProductBody {
+export interface PreviewFromSourceBody {
   clientId: string;
-  /** @minLength 1 */
+  /** @nullable */
+  productId?: string | null;
+  platform: Platform;
+  year: number;
+  isoWeek: number;
+  dryRun?: boolean;
+}
+
+export interface DiffCampaign {
+  platformCampaignId: string;
+  campaignNameRaw: string;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  /** @nullable */
+  prevSpend?: number | null;
+  /** @nullable */
+  prevImpressions?: number | null;
+  /** @nullable */
+  prevClicks?: number | null;
+  /** @nullable */
+  prevConversions?: number | null;
+  /** @nullable */
+  deltaSpendPct?: number | null;
+  /** @nullable */
+  deltaImpressionsPct?: number | null;
+  /** @nullable */
+  deltaConversionsPct?: number | null;
+  /** @nullable */
+  status?: string | null;
+  /** @nullable */
+  prevStatus?: string | null;
+  /** @nullable */
+  budget?: number | null;
+  /** @nullable */
+  prevBudget?: number | null;
+}
+
+export type PreviewFromSourceDiffTotals = {
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+};
+
+export interface PreviewFromSourceDiff {
+  newCampaigns: DiffCampaign[];
+  updatedCampaigns: DiffCampaign[];
+  missingCampaigns: DiffCampaign[];
+  warnings: string[];
+  totals: PreviewFromSourceDiffTotals;
+  /** @nullable */
+  baselineYear?: number | null;
+  /** @nullable */
+  baselineIsoWeek?: number | null;
+}
+
+export interface NormalizedRecord {
+  /** @nullable */
+  platformCampaignId?: string | null;
+  campaignNameRaw: string;
+  /** @nullable */
+  status?: string | null;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  /** @nullable */
+  ctr?: number | null;
+  /** @nullable */
+  cpm?: number | null;
+  /** @nullable */
+  cpc?: number | null;
+  conversions: number;
+  /** @nullable */
+  costPerConversion?: number | null;
+  /** @nullable */
+  reach?: number | null;
+  /** @nullable */
+  budget?: number | null;
+}
+
+export interface PreviewExistingCampaign {
+  id: string;
+  name: string;
+  productId: string;
+  productName: string;
+  objectiveId: string;
+  objectiveName: string;
+  vehicleId: string;
+  vehicleName: string;
+}
+
+export interface PreviewImportCampaign {
+  /** @nullable */
+  platformCampaignId?: string | null;
+  campaignNameRaw: string;
+  ignoredByDefault: boolean;
+  /** @nullable */
+  status?: string | null;
+  metrics: NormalizedRecord;
+  existingCampaign?: PreviewExistingCampaign | null;
+}
+
+export interface PreviewProduct {
+  id: string;
   name: string;
 }
 
@@ -88,22 +372,6 @@ export interface Objective {
   usageCount: number;
 }
 
-export interface CreateObjectiveBody {
-  /** @minLength 1 */
-  name: string;
-}
-
-export interface UpdateObjectiveBody {
-  /** @minLength 1 */
-  name?: string;
-  isArchived?: boolean;
-  /**
-   * Hex color (#RRGGBB) or null to clear.
-   * @nullable
-   */
-  color?: string | null;
-}
-
 export interface Vehicle {
   id: string;
   name: string;
@@ -121,6 +389,54 @@ export interface Vehicle {
    * @minimum 0
    */
   usageCount: number;
+}
+
+export interface PreviewFromSourceResponse {
+  platform: Platform;
+  isoWeek: number;
+  year: number;
+  weekStart: string;
+  weekEnd: string;
+  periodStart: string;
+  periodEnd: string;
+  warnings: string[];
+  campaigns: PreviewImportCampaign[];
+  existingProducts: PreviewProduct[];
+  existingObjectives: Objective[];
+  existingVehicles: Vehicle[];
+  diff: PreviewFromSourceDiff;
+  /** @nullable */
+  syncRunId?: string | null;
+}
+
+export interface Product {
+  id: string;
+  clientId: string;
+  clientName?: string;
+  name: string;
+  createdAt: string;
+}
+
+export interface CreateProductBody {
+  clientId: string;
+  /** @minLength 1 */
+  name: string;
+}
+
+export interface CreateObjectiveBody {
+  /** @minLength 1 */
+  name: string;
+}
+
+export interface UpdateObjectiveBody {
+  /** @minLength 1 */
+  name?: string;
+  isArchived?: boolean;
+  /**
+   * Hex color (#RRGGBB) or null to clear.
+   * @nullable
+   */
+  color?: string | null;
 }
 
 export interface CreateVehicleBody {
@@ -224,30 +540,6 @@ export interface ImportRecord {
   periodEnd: string;
   rowCount: number;
   importedAt: string;
-}
-
-export interface NormalizedRecord {
-  /** @nullable */
-  platformCampaignId?: string | null;
-  campaignNameRaw: string;
-  /** @nullable */
-  status?: string | null;
-  spend: number;
-  impressions: number;
-  clicks: number;
-  /** @nullable */
-  ctr?: number | null;
-  /** @nullable */
-  cpm?: number | null;
-  /** @nullable */
-  cpc?: number | null;
-  conversions: number;
-  /** @nullable */
-  costPerConversion?: number | null;
-  /** @nullable */
-  reach?: number | null;
-  /** @nullable */
-  budget?: number | null;
 }
 
 export interface NewCampaignSpec {
@@ -522,33 +814,6 @@ export interface PreviewImportBody {
   csvText: string;
 }
 
-export interface PreviewExistingCampaign {
-  id: string;
-  name: string;
-  productId: string;
-  productName: string;
-  objectiveId: string;
-  objectiveName: string;
-  vehicleId: string;
-  vehicleName: string;
-}
-
-export interface PreviewImportCampaign {
-  /** @nullable */
-  platformCampaignId?: string | null;
-  campaignNameRaw: string;
-  ignoredByDefault: boolean;
-  /** @nullable */
-  status?: string | null;
-  metrics: NormalizedRecord;
-  existingCampaign?: PreviewExistingCampaign | null;
-}
-
-export interface PreviewProduct {
-  id: string;
-  name: string;
-}
-
 export interface PreviewImportResponse {
   platform: Platform;
   /** @nullable */
@@ -632,4 +897,12 @@ export type GetPerformanceParams = {
 export type ListAlertsParams = {
   productId: string;
   weekId?: string;
+};
+
+export type ListSyncRunsParams = {
+  clientId?: string;
+  productId?: string;
+  status?: string;
+  source?: string;
+  limit?: number;
 };
