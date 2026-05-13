@@ -311,31 +311,11 @@ export class MetaAdapter implements IngestionAdapter {
       };
     });
 
-    // Include zero-delivery campaigns: any campaign present in metadata but
-    // missing from insights gets a record with all metrics zeroed so the diff
-    // can detect "campanhas paradas" / "novas campanhas sem gasto" properly.
-    const seenInsightIds = new Set(records.map((r) => r.platformCampaignId).filter((x): x is string => !!x));
-    for (const c of campaigns) {
-      if (seenInsightIds.has(c.id)) continue;
-      let budget: number | null = null;
-      if (c.daily_budget) budget = Number(c.daily_budget) / 100;
-      else if (c.lifetime_budget) budget = Number(c.lifetime_budget) / 100;
-      records.push({
-        platformCampaignId: c.id,
-        campaignNameRaw: c.name ?? c.id,
-        status: c.effective_status ?? null,
-        spend: 0,
-        impressions: 0,
-        clicks: 0,
-        ctr: null,
-        cpm: null,
-        cpc: null,
-        conversions: 0,
-        costPerConversion: null,
-        reach: null,
-        budget,
-      });
-    }
+    // Per requisito de produto: trazer apenas campanhas ATIVAS no período
+    // requisitado (i.e., que tiveram entrega/insights na janela). Campanhas
+    // sem dados de insight no período são consideradas "inativas no período"
+    // e não entram no resultado — evita poluir a UI de mapeamento com
+    // dezenas de campanhas paradas.
 
     if (insights.length === 0) {
       warnings.push("Nenhuma campanha com entrega no período.");
