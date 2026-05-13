@@ -4,7 +4,6 @@ import {
   useListClients,
   previewImport,
   confirmImport,
-  suggestImportBinding,
   ApiError,
 } from "@workspace/api-client-react";
 import type {
@@ -64,6 +63,79 @@ function fmtCurrencyBRL(n: number) {
   return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 2 });
 }
 
+// ---------- Per-row bracket-based suggestion (cliente offline; sem chamada à IA) ----------
+// O nome de cada campanha costuma seguir [TW][Objetivo|Produto][Produto|Objetivo][Tags...]
+// O produto pode aparecer em qualquer slot — escolhemos o token que NÃO está na blocklist
+// e que combine com o universo conhecido do cliente.
+const SUGGEST_BLOCKLIST = new Set<string>([
+  "tw", "tagawa",
+  "ig", "fb", "meta", "facebook", "instagram", "google", "ga", "tiktok", "tt", "youtube", "yt", "linkedin",
+  "lead form", "leadform", "leads", "lead", "form", "perguntas",
+  "tráfego", "trafego", "traffic", "alcance", "reach",
+  "conversão", "conversao", "conversões", "conversoes", "conversion",
+  "vendas", "sales", "engajamento", "engagement", "demand gen", "demandgen", "performance max", "pmax", "search", "display", "shopping", "video",
+  "campanha", "campaign", "ads", "ad", "anúncios", "anuncios", "publicidade",
+  "volume", "raio maior", "raio menor", "advantage", "advantage+", "asc",
+  "csv", "report", "relatório", "relatorio", "export", "data",
+]);
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function extractBrackets(s: string): string[] {
+  const out: string[] = [];
+  const re = /\[([^\]]+)\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) { const t = m[1].trim(); if (t) out.push(t); }
+  return out;
+}
+function suggestProductForRow(
+  campaignName: string,
+  existingProducts: { id: string; name: string }[],
+): { existingId: string | null; suggestedName: string | null } {
+  const tokens = extractBrackets(campaignName);
+  if (tokens.length === 0) return { existingId: null, suggestedName: null };
+  const existingByNorm = new Map(existingProducts.map((p) => [norm(p.name), p] as const));
+  // 1) match exato com produto existente
+  for (const t of tokens) {
+    const hit = existingByNorm.get(norm(t));
+    if (hit) return { existingId: hit.id, suggestedName: hit.name };
+  }
+  // 2) primeiro token "limpo" (não-blocklist, não numérico, len>=2)
+  for (const t of tokens) {
+    const tn = norm(t);
+    if (SUGGEST_BLOCKLIST.has(tn)) continue;
+    if (/^\d+$/.test(t)) continue;
+    if (t.length < 2) continue;
+    return { existingId: null, suggestedName: t };
+  }
+  return { existingId: null, suggestedName: null };
+}
+const OBJECTIVE_HINTS: Record<string, string[]> = {
+  "geração de leads": ["lead form", "leadform", "leads", "lead", "geracao de leads", "geração de leads"],
+  "tráfego": ["tráfego", "trafego", "traffic"],
+  "alcance": ["alcance", "reach"],
+  "conversão": ["conversão", "conversao", "conversion", "conversões", "conversoes", "demand gen", "demandgen"],
+  "vendas": ["vendas", "sales", "shopping"],
+  "engajamento": ["engajamento", "engagement"],
+};
+function suggestObjectiveForRow(
+  campaignName: string,
+  existingObjectives: { id: string; name: string; isArchived: boolean }[],
+): { existingId: string | null; suggestedName: string | null } {
+  const tokens = extractBrackets(campaignName);
+  if (tokens.length === 0) return { existingId: null, suggestedName: null };
+  const existingActive = existingObjectives.filter((o) => !o.isArchived);
+  for (const t of tokens) {
+    const tn = norm(t);
+    for (const [canonical, syns] of Object.entries(OBJECTIVE_HINTS)) {
+      if (syns.includes(tn)) {
+        const hit = existingActive.find((o) => norm(o.name).includes(norm(canonical)));
+        if (hit) return { existingId: hit.id, suggestedName: hit.name };
+        return { existingId: null, suggestedName: canonical.charAt(0).toUpperCase() + canonical.slice(1) };
+      }
+    }
+  }
+  return { existingId: null, suggestedName: null };
+}
+
 // Per-row binding state. For auto-linked campaigns, mode = "existing" with a
 // resolved campaignId. For manual rows the operator must pick product + objective
 // + vehicle + name (defaulted from CSV).
@@ -77,7 +149,12 @@ type RowState = {
   name: string;
 };
 
-function deriveInitialRow(c: PreviewImportCampaign, defaultProductId: string | null, defaultObjectiveId: string | null, defaultVehicleId: string | null): RowState {
+function deriveInitialRow(
+  c: PreviewImportCampaign,
+  existingProducts: { id: string; name: string }[],
+  existingObjectives: { id: string; name: string; isArchived: boolean }[],
+  defaultVehicleId: string | null,
+): RowState {
   if (c.existingCampaign) {
     return {
       ignored: c.ignoredByDefault,
@@ -89,12 +166,15 @@ function deriveInitialRow(c: PreviewImportCampaign, defaultProductId: string | n
       name: c.existingCampaign.name,
     };
   }
+  // Per-row heuristic: try to match brackets in the campaign name to existing entries.
+  const productMatch = suggestProductForRow(c.campaignNameRaw, existingProducts);
+  const objectiveMatch = suggestObjectiveForRow(c.campaignNameRaw, existingObjectives);
   return {
     ignored: c.ignoredByDefault,
     mode: "new",
     existingCampaignId: null,
-    productId: defaultProductId ?? "",
-    objectiveId: defaultObjectiveId ?? "",
+    productId: productMatch.existingId ?? "",
+    objectiveId: objectiveMatch.existingId ?? "",
     vehicleId: defaultVehicleId ?? "",
     name: c.campaignNameRaw,
   };
@@ -122,17 +202,29 @@ export default function ClientImport() {
   const [manualMonthWeek, setManualMonthWeek] = useState<string>("");
   const [manualYear, setManualYear] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const suggestionTokenRef = useRef<string | null>(null);
   const [quickCreate, setQuickCreate] = useState<
     | { kind: "product" | "objective" | "vehicle"; rowIndex: number; name: string; busy: boolean }
     | null
   >(null);
-  const [suggestions, setSuggestions] = useState<{ product: string | null; objective: string | null }>({ product: null, objective: null });
 
   const openQuickCreate = (kind: "product" | "objective" | "vehicle", rowIndex: number) => {
-    const preset = kind === "product" ? suggestions.product
-      : kind === "objective" ? suggestions.objective
-      : null;
+    let preset: string | null = null;
+    if (preview && kind !== "vehicle") {
+      const camp = preview.campaigns[rowIndex];
+      const campName = camp?.campaignNameRaw ?? "";
+      if (kind === "product") {
+        const m = suggestProductForRow(campName, preview.existingProducts);
+        // Não sugerir nome que já exista (o diálogo é para CADASTRAR novo)
+        const existsAlready = m.suggestedName
+          && preview.existingProducts.some((p) => norm(p.name) === norm(m.suggestedName!));
+        preset = existsAlready ? null : m.suggestedName;
+      } else {
+        const m = suggestObjectiveForRow(campName, preview.existingObjectives);
+        const existsAlready = m.suggestedName
+          && preview.existingObjectives.some((o) => norm(o.name) === norm(m.suggestedName!));
+        preset = existsAlready ? null : m.suggestedName;
+      }
+    }
     setQuickCreate({ kind, rowIndex, name: preset ?? "", busy: false });
   };
 
@@ -179,13 +271,12 @@ export default function ClientImport() {
     }
   };
 
-  useEffect(() => { setStep(1); setPreview(null); setRows([]); setCsvText(""); setCsvFileName(""); setSuggestions({ product: null, objective: null }); }, [clientId]);
+  useEffect(() => { setStep(1); setPreview(null); setRows([]); setCsvText(""); setCsvFileName(""); }, [clientId]);
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
     setCsvFileName(f.name);
-    setSuggestions({ product: null, objective: null });
     const reader = new FileReader();
     reader.onload = () => {
       const buf = reader.result as ArrayBuffer | null;
@@ -204,43 +295,20 @@ export default function ClientImport() {
   const handlePreview = async () => {
     if (!csvText) return;
     setPreviewing(true);
-    setSuggestions({ product: null, objective: null });
     try {
       const res = await previewImport({ clientId, platform, csvText });
       setPreview(res);
       if (res.platform && res.platform !== platform) setPlatform(res.platform as Platform);
       const visibleCount = res.campaigns.filter((c) => !c.ignoredByDefault).length;
       setShowIgnored(visibleCount === 0 && res.campaigns.length > 0);
-      // Defaults: first product / first objective / first vehicle of the client.
-      const dpId = res.existingProducts[0]?.id ?? null;
-      const doId = res.existingObjectives.find((o) => !o.isArchived)?.id ?? res.existingObjectives[0]?.id ?? null;
+      // Default vehicle = first ative do cliente. Produto/Objetivo são deduzidos
+      // por linha a partir do nome da campanha (heurística por colchetes); não há
+      // mais fallback "first product of the list" — isso causava pré-seleção errada.
       const dvId = res.existingVehicles.find((v) => !v.isArchived)?.id ?? res.existingVehicles[0]?.id ?? null;
-      setRows(res.campaigns.map((c) => deriveInitialRow(c, dpId, doId, dvId)));
+      setRows(res.campaigns.map((c) => deriveInitialRow(c, res.existingProducts, res.existingObjectives, dvId)));
       setStep(2);
       if (res.warnings.length > 0) {
         toast({ title: "CSV processado com avisos", description: res.warnings.join(" · ") });
-      }
-      // Fire AI suggestions for product/objective in parallel; failures are silent.
-      // Scope the result to the current file name to ignore stale resolves from a
-      // previous CSV the user may have just replaced.
-      if (csvFileName) {
-        const sampleCampaign = res.campaigns.find((c) => !c.ignoredByDefault)?.campaignNameRaw ?? null;
-        const productNames = res.existingProducts.map((p) => p.name);
-        const productNamesLower = new Set(productNames.map((n) => n.toLowerCase()));
-        const objectiveNames = res.existingObjectives.filter((o) => !o.isArchived).map((o) => o.name);
-        const requestedFileName = csvFileName;
-        suggestionTokenRef.current = requestedFileName;
-        Promise.allSettled([
-          suggestImportBinding({ csvFileName: requestedFileName, campaignName: sampleCampaign, kind: "product", existingNames: productNames }),
-          suggestImportBinding({ csvFileName: requestedFileName, campaignName: sampleCampaign, kind: "objective", existingNames: objectiveNames }),
-        ]).then((results) => {
-          if (suggestionTokenRef.current !== requestedFileName) return;
-          let productRes = results[0].status === "fulfilled" ? results[0].value.suggestion : null;
-          // Defensive: never prefill quick-create with a name that already exists.
-          if (productRes && productNamesLower.has(productRes.toLowerCase())) productRes = null;
-          const objectiveRes = results[1].status === "fulfilled" ? results[1].value.suggestion : null;
-          setSuggestions({ product: productRes, objective: objectiveRes });
-        }).catch(() => { /* silent */ });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Falha ao processar CSV";
