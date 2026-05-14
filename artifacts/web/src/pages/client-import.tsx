@@ -200,6 +200,11 @@ export default function ClientImport() {
   const [conflicts, setConflicts] = useState<{ productId: string; productName: string; existingImportId: string }[]>([]);
   const [rows, setRows] = useState<RowState[]>([]);
   const [showIgnored, setShowIgnored] = useState(false);
+  const [filterName, setFilterName] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | "ok" | "incomplete">("all");
+  const [filterProductId, setFilterProductId] = useState("");
+  const [filterObjectiveId, setFilterObjectiveId] = useState("");
+  const [filterVehicleId, setFilterVehicleId] = useState("");
   const [manualMonth, setManualMonth] = useState<string>("");
   const [manualMonthWeek, setManualMonthWeek] = useState<string>("");
   const [manualYear, setManualYear] = useState<string>("");
@@ -522,7 +527,20 @@ export default function ClientImport() {
 
   const visibleRows = preview ? preview.campaigns
     .map((c, i) => ({ c, i }))
-    .filter(({ i }) => showIgnored || !rows[i]?.ignored) : [];
+    .filter(({ c, i }) => {
+      const r = rows[i];
+      if (!showIgnored && r?.ignored) return false;
+      if (filterName.trim()) {
+        const q = filterName.trim().toLowerCase();
+        if (!c.campaignNameRaw.toLowerCase().includes(q)) return false;
+      }
+      if (filterStatus === "ok" && !(r && !r.ignored && isRowComplete(r))) return false;
+      if (filterStatus === "incomplete" && (r && !r.ignored && isRowComplete(r))) return false;
+      if (filterProductId && r?.productId !== filterProductId) return false;
+      if (filterObjectiveId && r?.objectiveId !== filterObjectiveId) return false;
+      if (filterVehicleId && r?.vehicleId !== filterVehicleId) return false;
+      return true;
+    }) : [];
 
   return (
     <div className="space-y-8">
@@ -698,14 +716,57 @@ export default function ClientImport() {
             );
           })()}
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="space-y-2">
             <p className="text-sm text-[var(--fg-3)]">
               Vincule cada campanha a um produto, objetivo e veículo. Campanhas com ID já cadastrado são vinculadas automaticamente.
             </p>
-            <label className="flex items-center gap-2 text-xs text-[var(--fg-3)]">
-              <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
-              Mostrar não selecionadas
-            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Name search */}
+              <Input
+                className="h-8 text-xs w-48"
+                placeholder="Buscar campanha…"
+                value={filterName}
+                onChange={(e) => setFilterName(e.target.value)}
+              />
+              {/* Status */}
+              <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as typeof filterStatus)}>
+                <SelectTrigger className="h-8 text-xs w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os status</SelectItem>
+                  <SelectItem value="ok">OK para importar</SelectItem>
+                  <SelectItem value="incomplete">Incompletas</SelectItem>
+                </SelectContent>
+              </Select>
+              {/* Product */}
+              <Select value={filterProductId} onValueChange={setFilterProductId}>
+                <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Produto" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Todos os produtos</SelectItem>
+                  {preview.existingProducts.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {/* Objective */}
+              <Select value={filterObjectiveId} onValueChange={setFilterObjectiveId}>
+                <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Objetivo" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Todos os objetivos</SelectItem>
+                  {preview.existingObjectives.filter((o) => !o.isArchived).map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {/* Vehicle */}
+              <Select value={filterVehicleId} onValueChange={setFilterVehicleId}>
+                <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="Veículo" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Todos os veículos</SelectItem>
+                  {preview.existingVehicles.filter((v) => !v.isArchived).map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {/* Show not-selected toggle */}
+              <label className="flex items-center gap-2 text-xs text-[var(--fg-3)] ml-auto shrink-0">
+                <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
+                Mostrar não selecionadas
+              </label>
+            </div>
           </div>
 
           <div className="border border-[var(--stroke-1)] rounded-2xl divide-y divide-[var(--stroke-1)] overflow-hidden">
