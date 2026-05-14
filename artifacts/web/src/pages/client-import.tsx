@@ -202,9 +202,9 @@ export default function ClientImport() {
   const [showIgnored, setShowIgnored] = useState(false);
   const [filterName, setFilterName] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "ok" | "incomplete">("all");
-  const [filterProductId, setFilterProductId] = useState("");
-  const [filterObjectiveId, setFilterObjectiveId] = useState("");
-  const [filterVehicleId, setFilterVehicleId] = useState("");
+  const [filterProductId, setFilterProductId] = useState("__all__");
+  const [filterObjectiveId, setFilterObjectiveId] = useState("__all__");
+  const [filterVehicleId, setFilterVehicleId] = useState("__all__");
   const [manualMonth, setManualMonth] = useState<string>("");
   const [manualMonthWeek, setManualMonthWeek] = useState<string>("");
   const [manualYear, setManualYear] = useState<string>("");
@@ -536,9 +536,9 @@ export default function ClientImport() {
       }
       if (filterStatus === "ok" && !(r && !r.ignored && isRowComplete(r))) return false;
       if (filterStatus === "incomplete" && (r && !r.ignored && isRowComplete(r))) return false;
-      if (filterProductId && r?.productId !== filterProductId) return false;
-      if (filterObjectiveId && r?.objectiveId !== filterObjectiveId) return false;
-      if (filterVehicleId && r?.vehicleId !== filterVehicleId) return false;
+      if (filterProductId !== "__all__" && r?.productId !== filterProductId) return false;
+      if (filterObjectiveId !== "__all__" && r?.objectiveId !== filterObjectiveId) return false;
+      if (filterVehicleId !== "__all__" && r?.vehicleId !== filterVehicleId) return false;
       return true;
     }) : [];
 
@@ -741,7 +741,7 @@ export default function ClientImport() {
               <Select value={filterProductId} onValueChange={setFilterProductId}>
                 <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Produto" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Todos os produtos</SelectItem>
+                  <SelectItem value="__all__">Todos os produtos</SelectItem>
                   {preview.existingProducts.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -749,7 +749,7 @@ export default function ClientImport() {
               <Select value={filterObjectiveId} onValueChange={setFilterObjectiveId}>
                 <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Objetivo" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Todos os objetivos</SelectItem>
+                  <SelectItem value="__all__">Todos os objetivos</SelectItem>
                   {preview.existingObjectives.filter((o) => !o.isArchived).map((o) => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -757,7 +757,7 @@ export default function ClientImport() {
               <Select value={filterVehicleId} onValueChange={setFilterVehicleId}>
                 <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="Veículo" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Todos os veículos</SelectItem>
+                  <SelectItem value="__all__">Todos os veículos</SelectItem>
                   {preview.existingVehicles.filter((v) => !v.isArchived).map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}
                 </SelectContent>
               </Select>
