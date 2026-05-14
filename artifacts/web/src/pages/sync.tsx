@@ -424,7 +424,7 @@ export default function SyncPage() {
                         {blockedCampaigns.length > 0 && (
                           <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-3 space-y-1.5">
                             <p className="text-xs font-semibold text-[var(--fg-3)] uppercase tracking-wider">Campanhas bloqueadas por dados incompletos</p>
-                            <ul className="space-y-1">
+                            <ul className="space-y-1 max-h-48 overflow-y-auto pr-1">
                               {blockedCampaigns.map((c) => (
                                 <li key={c.platformCampaignId} className="flex items-center gap-2 text-sm text-[var(--fg-2)]">
                                   <Lock className="w-3 h-3 text-slate-400 shrink-0" />
