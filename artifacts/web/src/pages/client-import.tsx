@@ -207,6 +207,7 @@ export default function ClientImport() {
     | { kind: "product" | "objective" | "vehicle"; rowIndex: number; name: string; busy: boolean }
     | null
   >(null);
+  const [showImportConfirm, setShowImportConfirm] = useState(false);
 
   const openQuickCreate = (kind: "product" | "objective" | "vehicle", rowIndex: number) => {
     let preset: string | null = null;
@@ -808,17 +809,86 @@ export default function ClientImport() {
             })}
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <Button variant="ghost" onClick={() => setStep(1)}>Voltar</Button>
-            <Button
-              onClick={() => submitConfirm(false)}
-              disabled={confirming}
-              className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white gap-2"
-            >
-              {confirming && <Loader2 className="w-4 h-4 animate-spin" />}
-              Confirmar importação
-            </Button>
-          </div>
+          {(() => {
+            const willImport = preview ? rows.filter((r, i) => r && !r.ignored && isRowComplete(r) && preview.campaigns[i]?.platformCampaignId).length : 0;
+            const blockedRows = preview ? rows
+              .map((r, i) => ({ r, c: preview.campaigns[i] }))
+              .filter(({ r, c }) => r && !r.ignored && (!isRowComplete(r) || !c?.platformCampaignId)) : [];
+            return (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <Button variant="ghost" onClick={() => setStep(1)}>Voltar</Button>
+                  <Button
+                    onClick={() => setShowImportConfirm(true)}
+                    disabled={confirming}
+                    className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white gap-2"
+                    data-testid="button-confirm-import"
+                  >
+                    {confirming && <Loader2 className="w-4 h-4 animate-spin" />}
+                    Confirmar importação
+                  </Button>
+                </div>
+
+                <Dialog open={showImportConfirm} onOpenChange={(open) => { if (!open) setShowImportConfirm(false); }}>
+                  <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>Resumo da importação</DialogTitle>
+                      <DialogDescription>
+                        Revise o que será importado antes de confirmar.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <p className="text-sm text-[var(--fg-2)]">
+                        <span className="font-semibold text-emerald-700">{willImport} campanha(s)</span> serão importadas
+                        {blockedRows.length > 0 && <>, <span className="font-semibold text-slate-500">{blockedRows.length}</span> serão ignoradas por dados incompletos</>}.
+                        {" "}Deseja continuar?
+                      </p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="rounded-lg bg-emerald-50 p-3">
+                          <div className="text-xs uppercase text-emerald-700 opacity-75">Serão importadas</div>
+                          <div className="text-2xl font-semibold text-emerald-700 mt-1">{willImport}</div>
+                        </div>
+                        <div className="rounded-lg bg-slate-100 p-3">
+                          <div className="text-xs uppercase text-slate-500 opacity-75">Bloqueadas</div>
+                          <div className="text-2xl font-semibold text-slate-500 mt-1">{blockedRows.length}</div>
+                        </div>
+                      </div>
+                      {blockedRows.length > 0 && (
+                        <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-3 space-y-1.5">
+                          <p className="text-xs font-semibold text-[var(--fg-3)] uppercase tracking-wider">Campanhas bloqueadas por dados incompletos</p>
+                          <ul className="space-y-1">
+                            {blockedRows.map(({ c }, idx) => (
+                              <li key={idx} className="flex items-center gap-2 text-sm text-[var(--fg-2)]">
+                                <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                                {c?.campaignNameRaw ?? "—"}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      <p className="text-xs text-[var(--fg-4)]">
+                        {blockedRows.length > 0
+                          ? "Volte e complete as vinculações para importar as campanhas bloqueadas."
+                          : "Todas as campanhas ativas estão prontas para importar."}
+                      </p>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="ghost" onClick={() => setShowImportConfirm(false)}>Voltar e corrigir</Button>
+                      <Button
+                        onClick={() => { setShowImportConfirm(false); submitConfirm(false); }}
+                        disabled={confirming || willImport === 0}
+                        className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white gap-2"
+                        data-testid="button-confirm-import-submit"
+                      >
+                        {confirming && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {willImport === 0 ? "Nada para importar" : `Importar ${willImport} campanha(s)`}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </>
+            );
+          })()}
         </section>
       )}
 

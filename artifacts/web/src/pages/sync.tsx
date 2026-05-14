@@ -12,6 +12,7 @@ import type { Client, Product, PreviewFromSourceResponse, SyncSettings } from "@
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Loader2, RefreshCw, AlertCircle, CheckCircle2, ChevronRight, History, Settings as SettingsIcon, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -159,6 +160,7 @@ export default function SyncPage() {
   );
   const maxWeekOfMonth = useMemo(() => weeksInMonth(calYear, calMonth), [calYear, calMonth]);
   const [preview, setPreview] = useState<PreviewFromSourceResponse | null>(null);
+  const [showSyncConfirm, setShowSyncConfirm] = useState(false);
 
   const clientProducts = useMemo(
     () => (products ?? []).filter((p: Product) => p.clientId === selectedClientId),
@@ -368,7 +370,7 @@ export default function SyncPage() {
                 <Button
                   variant="outline"
                   disabled={confirmMut.isPending || preview.diff.newCampaigns.length === 0 && preview.diff.updatedCampaigns.length === 0}
-                  onClick={() => confirmMut.mutate()}
+                  onClick={() => setShowSyncConfirm(true)}
                   data-testid="button-sync-now"
                 >
                   {confirmMut.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CheckCircle2 className="w-4 h-4 mr-1" />}
@@ -390,6 +392,70 @@ export default function SyncPage() {
                   Mapear e confirmar manualmente<ChevronRight className="w-4 h-4 ml-1" />
                 </Button>
               </div>
+
+              {(() => {
+                const mappedCount = preview.campaigns.filter((c) => !!c.existingCampaign).length;
+                const blockedCampaigns = preview.campaigns.filter((c) => !c.existingCampaign);
+                return (
+                  <Dialog open={showSyncConfirm} onOpenChange={(open) => { if (!open) setShowSyncConfirm(false); }}>
+                    <DialogContent className="sm:max-w-lg">
+                      <DialogHeader>
+                        <DialogTitle>Resumo da sincronização</DialogTitle>
+                        <DialogDescription>
+                          Revise o que será importado antes de confirmar.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <p className="text-sm text-[var(--fg-2)]">
+                          <span className="font-semibold text-emerald-700">{mappedCount} campanha(s)</span> serão importadas
+                          {blockedCampaigns.length > 0 && <>, <span className="font-semibold text-slate-500">{blockedCampaigns.length}</span> serão ignoradas por dados incompletos</>}.
+                          {" "}Deseja continuar?
+                        </p>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="rounded-lg bg-emerald-50 p-3">
+                            <div className="text-xs uppercase text-emerald-700 opacity-75">Serão importadas</div>
+                            <div className="text-2xl font-semibold text-emerald-700 mt-1">{mappedCount}</div>
+                          </div>
+                          <div className="rounded-lg bg-slate-100 p-3">
+                            <div className="text-xs uppercase text-slate-500 opacity-75">Bloqueadas</div>
+                            <div className="text-2xl font-semibold text-slate-500 mt-1">{blockedCampaigns.length}</div>
+                          </div>
+                        </div>
+                        {blockedCampaigns.length > 0 && (
+                          <div className="rounded-lg border border-[var(--stroke-1)] bg-[var(--bg-2)] p-3 space-y-1.5">
+                            <p className="text-xs font-semibold text-[var(--fg-3)] uppercase tracking-wider">Campanhas bloqueadas por dados incompletos</p>
+                            <ul className="space-y-1">
+                              {blockedCampaigns.map((c) => (
+                                <li key={c.platformCampaignId} className="flex items-center gap-2 text-sm text-[var(--fg-2)]">
+                                  <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                                  {c.campaignNameRaw}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        <p className="text-xs text-[var(--fg-4)]">
+                          {blockedCampaigns.length > 0
+                            ? 'Use "Mapear e confirmar manualmente" para vincular as campanhas bloqueadas.'
+                            : "Todas as campanhas estão mapeadas e prontas para importar."}
+                        </p>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="ghost" onClick={() => setShowSyncConfirm(false)}>Cancelar</Button>
+                        <Button
+                          onClick={() => { setShowSyncConfirm(false); confirmMut.mutate(); }}
+                          disabled={confirmMut.isPending || mappedCount === 0}
+                          className="bg-[var(--tg-red)] hover:bg-[var(--tg-red-deep)] text-white gap-2"
+                          data-testid="button-sync-confirm-submit"
+                        >
+                          {confirmMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                          {mappedCount === 0 ? "Nada para importar" : `Sincronizar ${mappedCount} campanha(s)`}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                );
+              })()}
             </div>
           </div>
         )}
