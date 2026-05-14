@@ -137,7 +137,7 @@ function RunDetail({ id }: { id: string }) {
           <Link href={`/sync?clientId=${data.clientId}&platform=${data.platform}&year=${data.year}&isoWeek=${data.isoWeek}${data.productId ? `&productId=${data.productId}` : ""}`}>
             <Button size="sm" variant="outline" data-testid="button-reprocess-run">Reprocessar esta semana</Button>
           </Link>
-          <Link href={`/clientes/${data.clientId}/importar?platform=${data.platform}&year=${data.year}&isoWeek=${data.isoWeek}`}>
+          <Link href={`/clientes/${data.clientId}/importar?fromSync=1&platform=${data.platform}&year=${data.year}&isoWeek=${data.isoWeek}`}>
             <Button size="sm" variant="ghost" data-testid="button-reopen-run">Reabrir no assistente</Button>
           </Link>
         </div>
