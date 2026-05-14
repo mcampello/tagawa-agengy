@@ -340,19 +340,11 @@ export default function SyncPage() {
 
         {preview && (
           <div className="space-y-4 pt-2">
-            {(() => {
-              const blockedCount = preview.campaigns.filter((c) => !c.existingCampaign).length;
-              const okCount = preview.campaigns.filter((c) => !!c.existingCampaign).length;
-              return (
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  <SummaryStat label="Novas" value={preview.diff.newCampaigns.length} tone="emerald" />
-                  <SummaryStat label="Atualizadas" value={preview.diff.updatedCampaigns.length} tone="sky" />
-                  <SummaryStat label="Faltantes" value={preview.diff.missingCampaigns.length} tone="amber" />
-                  <SummaryStat label="OK para importar" value={okCount} tone="emerald" />
-                  <SummaryStat label="Bloqueadas" value={blockedCount} tone="locked" />
-                </div>
-              );
-            })()}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <SummaryStat label="Novas" value={preview.diff.newCampaigns.length} tone="emerald" />
+              <SummaryStat label="Atualizadas" value={preview.diff.updatedCampaigns.length} tone="sky" />
+              <SummaryStat label="Faltantes" value={preview.diff.missingCampaigns.length} tone="amber" />
+            </div>
 
             {preview.warnings.length > 0 && (
               <div className="text-xs bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 text-[#92400E]">
@@ -474,7 +466,6 @@ function DiffSection({ title, rows, kind }: { title: string; rows: DiffRow[]; ki
           <thead className="bg-[var(--bg-hover)]">
             <tr className="text-left">
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Campanha</th>
-              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Status</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Investimento</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Impressões</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Conversões</th>
@@ -488,17 +479,6 @@ function DiffSection({ title, rows, kind }: { title: string; rows: DiffRow[]; ki
                 <td className="px-4 py-3 text-sm">
                   <div className="font-mono text-xs text-[var(--fg-4)]">{r.platformCampaignId}</div>
                   <div className="truncate max-w-md">{r.campaignNameRaw}</div>
-                </td>
-                <td className="px-4 py-3">
-                  {kind === "updated" ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">
-                      <CheckCircle2 className="w-3 h-3" />OK para importar
-                    </span>
-                  ) : kind === "new" ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium">
-                      <Lock className="w-3 h-3" />Bloqueada
-                    </span>
-                  ) : null}
                 </td>
                 <td className="px-4 py-3 text-right text-sm tabular-nums">R$ {r.spend.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 <td className="px-4 py-3 text-right text-sm tabular-nums">{r.impressions.toLocaleString("pt-BR")}</td>
