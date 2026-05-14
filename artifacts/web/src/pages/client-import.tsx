@@ -523,7 +523,6 @@ export default function ClientImport() {
           })}
         </nav>
       </header>
-
       {/* Step 1: Upload */}
       {step === 1 && (
         <section className="space-y-6 max-w-lg">
@@ -556,10 +555,9 @@ export default function ClientImport() {
           </Button>
         </section>
       )}
-
       {/* Step 2: Review */}
       {step === 2 && preview && (
-        <section className="space-y-6">
+        <section className="space-y-6 mt-[0px] mb-[0px]">
           {preview.isoWeek != null && preview.year != null ? (
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="text-xs">
@@ -692,7 +690,7 @@ export default function ClientImport() {
               if (!r) return null;
               const auto = !!c.existingCampaign;
               return (
-                <div key={i} className="p-4 space-y-3 bg-[var(--bg-2)]">
+                <div key={i} className="p-4 space-y-3 bg-[var(--bg-2)] mt-[0px] mb-[0px] pt-[23px] pb-[23px]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -891,7 +889,6 @@ export default function ClientImport() {
           })()}
         </section>
       )}
-
       <Dialog open={!!quickCreate} onOpenChange={(open) => { if (!open) setQuickCreate(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -933,7 +930,6 @@ export default function ClientImport() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
       {/* Step 3: Conflict resolution */}
       {step === 3 && (
         <section className="space-y-4 max-w-2xl">
