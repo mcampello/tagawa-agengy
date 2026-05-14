@@ -4,6 +4,7 @@ import {
   useListClients,
   previewImport,
   confirmImport,
+  previewImportFromSource,
   ApiError,
 } from "@workspace/api-client-react";
 import type {
@@ -287,7 +288,32 @@ export default function ClientImport() {
     let raw: string | null = null;
     try { raw = sessionStorage.getItem(storageKey); } catch { return; }
     if (!raw) {
-      toast({ title: "Sessão de sync expirou", description: "Volte para /sync e busque os dados novamente.", variant: "destructive" });
+      // No session data — re-fetch directly from the API using URL params.
+      const urlPlatform = qs.get("platform");
+      const urlYear = parseInt(qs.get("year") ?? "", 10);
+      const urlIsoWeek = parseInt(qs.get("isoWeek") ?? "", 10);
+      if (!urlPlatform || !urlYear || !urlIsoWeek) {
+        toast({ title: "Sessão de sync expirou", description: "Volte para /sync e busque os dados novamente.", variant: "destructive" });
+        return;
+      }
+      setPreviewing(true);
+      previewImportFromSource({ clientId, platform: urlPlatform as "meta", year: urlYear, isoWeek: urlIsoWeek, dryRun: true })
+        .then((res) => {
+          setPreview(res);
+          if (res.platform) setPlatform(res.platform as Platform);
+          setCsvText("__from_sync__");
+          setCsvFileName("(dados da Meta API)");
+          const visibleCount = res.campaigns.filter((c) => !c.ignoredByDefault).length;
+          setShowIgnored(visibleCount === 0 && res.campaigns.length > 0);
+          const dvId = res.existingVehicles.find((v) => !v.isArchived)?.id ?? res.existingVehicles[0]?.id ?? null;
+          setRows(res.campaigns.map((c) => deriveInitialRow(c, res.existingProducts, res.existingObjectives, dvId)));
+          setStep(2);
+        })
+        .catch((err: unknown) => {
+          const msg = (err as Error).message ?? "Falha ao buscar dados";
+          toast({ title: "Falha ao carregar pré-visualização", description: msg, variant: "destructive" });
+        })
+        .finally(() => setPreviewing(false));
       return;
     }
     try {
