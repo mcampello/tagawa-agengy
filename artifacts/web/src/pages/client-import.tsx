@@ -704,7 +704,7 @@ export default function ClientImport() {
             </p>
             <label className="flex items-center gap-2 text-xs text-[var(--fg-3)]">
               <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} />
-              Mostrar ignoradas
+              Mostrar não selecionadas
             </label>
           </div>
 
@@ -734,23 +734,19 @@ export default function ClientImport() {
                             <AlertTriangle className="w-3 h-3 mr-1" />Sem ID nativo
                           </Badge>
                         )}
-                        {!r.ignored && isRowComplete(r) ? (
+                        {!r.ignored && isRowComplete(r) && (
                           <Badge className="text-[10px] border-transparent bg-emerald-50 text-emerald-700">
                             <CheckCircle2 className="w-3 h-3 mr-1" />OK para importar
                           </Badge>
-                        ) : !r.ignored ? (
-                          <Badge className="text-[10px] border-transparent bg-slate-100 text-slate-500">
-                            <Lock className="w-3 h-3 mr-1" />Bloqueada
-                          </Badge>
-                        ) : null}
+                        )}
                         {c.platformCampaignId && (
                           <span className="text-[10px] text-[var(--fg-4)] font-mono">ID: {c.platformCampaignId}</span>
                         )}
                       </div>
                     </div>
                     <label className="flex items-center gap-2 text-xs text-[var(--fg-3)] shrink-0">
-                      <input type="checkbox" checked={r.ignored} onChange={(e) => updateRow(i, { ignored: e.target.checked })} />
-                      Ignorar
+                      <input type="checkbox" checked={!r.ignored} onChange={(e) => updateRow(i, { ignored: !e.target.checked })} />
+                      Selecionar para importar
                     </label>
                   </div>
 
@@ -765,61 +761,61 @@ export default function ClientImport() {
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Produto</label>
+                          <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Produto</label>
+                          <div className="flex gap-1">
+                            <Select value={r.productId} onValueChange={(v) => updateRow(i, { productId: v })}>
+                              <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="Selecione…" /></SelectTrigger>
+                              <SelectContent>
+                                {preview.existingProducts.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
+                              </SelectContent>
+                            </Select>
                             <button
                               type="button"
                               onClick={() => openQuickCreate("product", i)}
-                              className="text-[var(--fg-3)] hover:text-[var(--tg-red)] transition-colors"
+                              className="h-8 w-8 flex items-center justify-center rounded border border-[var(--stroke-1)] bg-[var(--bg-1)] text-[var(--fg-3)] hover:text-[var(--tg-red)] hover:border-[var(--tg-red)] transition-colors shrink-0"
                               title="Cadastrar novo produto"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <Select value={r.productId} onValueChange={(v) => updateRow(i, { productId: v })}>
-                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione…" /></SelectTrigger>
-                            <SelectContent>
-                              {preview.existingProducts.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
-                            </SelectContent>
-                          </Select>
                         </div>
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Objetivo</label>
+                          <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Objetivo</label>
+                          <div className="flex gap-1">
+                            <Select value={r.objectiveId} onValueChange={(v) => updateRow(i, { objectiveId: v })}>
+                              <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="Selecione…" /></SelectTrigger>
+                              <SelectContent>
+                                {preview.existingObjectives.filter((o) => !o.isArchived).map((o) => (<SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>))}
+                              </SelectContent>
+                            </Select>
                             <button
                               type="button"
                               onClick={() => openQuickCreate("objective", i)}
-                              className="text-[var(--fg-3)] hover:text-[var(--tg-red)] transition-colors"
+                              className="h-8 w-8 flex items-center justify-center rounded border border-[var(--stroke-1)] bg-[var(--bg-1)] text-[var(--fg-3)] hover:text-[var(--tg-red)] hover:border-[var(--tg-red)] transition-colors shrink-0"
                               title="Cadastrar novo objetivo"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <Select value={r.objectiveId} onValueChange={(v) => updateRow(i, { objectiveId: v })}>
-                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione…" /></SelectTrigger>
-                            <SelectContent>
-                              {preview.existingObjectives.filter((o) => !o.isArchived).map((o) => (<SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>))}
-                            </SelectContent>
-                          </Select>
                         </div>
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Veículo</label>
+                          <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Veículo</label>
+                          <div className="flex gap-1">
+                            <Select value={r.vehicleId} onValueChange={(v) => updateRow(i, { vehicleId: v })}>
+                              <SelectTrigger className="h-8 text-xs flex-1"><SelectValue placeholder="Selecione…" /></SelectTrigger>
+                              <SelectContent>
+                                {preview.existingVehicles.filter((v) => !v.isArchived).map((v) => (<SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>))}
+                              </SelectContent>
+                            </Select>
                             <button
                               type="button"
                               onClick={() => openQuickCreate("vehicle", i)}
-                              className="text-[var(--fg-3)] hover:text-[var(--tg-red)] transition-colors"
+                              className="h-8 w-8 flex items-center justify-center rounded border border-[var(--stroke-1)] bg-[var(--bg-1)] text-[var(--fg-3)] hover:text-[var(--tg-red)] hover:border-[var(--tg-red)] transition-colors shrink-0"
                               title="Cadastrar novo veículo"
                             >
-                              <Plus className="w-3 h-3" />
+                              <Plus className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <Select value={r.vehicleId} onValueChange={(v) => updateRow(i, { vehicleId: v })}>
-                            <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione…" /></SelectTrigger>
-                            <SelectContent>
-                              {preview.existingVehicles.filter((v) => !v.isArchived).map((v) => (<SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>))}
-                            </SelectContent>
-                          </Select>
                         </div>
                         <div className="space-y-1">
                           <label className="text-[10px] uppercase tracking-wider text-[var(--fg-4)]">Nome interno</label>
