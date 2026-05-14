@@ -263,6 +263,10 @@ router.post("/imports/from-source/preview", async (req: Request, res: Response) 
     }
 
     // Build the campaigns block matching /imports/preview shape (with existingCampaign join).
+    // When a productId filter is active we need two sets:
+    //   1. existingCampaigns filtered to the selected product — for the "mapped" status display.
+    //   2. allMappedExtIds — ALL mapped platform IDs for this client, so we can exclude campaigns
+    //      that belong to OTHER products (they would incorrectly appear as "new" otherwise).
     const existingCampaigns = await db
       .select({
         id: campaignsTable.id,
@@ -283,11 +287,50 @@ router.post("/imports/from-source/preview", async (req: Request, res: Response) 
         eq(campaignsTable.clientId, body.clientId),
         eq(campaignsTable.platform, body.platform),
         eq(campaignsTable.isArchived, false),
+        ...(body.productId ? [eq(campaignsTable.productId, body.productId)] : []),
       ));
     const byExtId = new Map<string, typeof existingCampaigns[number]>();
     for (const c of existingCampaigns) if (c.platformCampaignId) byExtId.set(c.platformCampaignId, c);
 
-    const campaigns = fetched.records.map((rec) => {
+    // When filtering by product, collect ALL mapped ext-IDs (any product) so we can
+    // exclude campaigns that are already mapped to a different product.
+    const allMappedExtIds = new Set<string>();
+    if (body.productId) {
+      const allMapped = await db
+        .select({ platformCampaignId: campaignsTable.platformCampaignId })
+        .from(campaignsTable)
+        .where(and(
+          eq(campaignsTable.clientId, body.clientId),
+          eq(campaignsTable.platform, body.platform),
+          eq(campaignsTable.isArchived, false),
+        ));
+      for (const c of allMapped) if (c.platformCampaignId) allMappedExtIds.add(c.platformCampaignId);
+    }
+
+    // Filter fetched records: when productId is active, exclude campaigns mapped
+    // to other products. Truly unmapped campaigns (not in allMappedExtIds at all)
+    // are kept — they are candidates for mapping to the selected product.
+    const filteredRecords = body.productId
+      ? fetched.records.filter((rec) => {
+          if (!rec.platformCampaignId) return true;
+          // Keep if mapped to this product OR not mapped to any product.
+          return byExtId.has(rec.platformCampaignId) || !allMappedExtIds.has(rec.platformCampaignId);
+        })
+      : fetched.records;
+
+    // Re-run the diff with the filtered record set so counts/totals are consistent.
+    const filteredDiff = body.productId
+      ? await (await import("../lib/sync/preview-from-source")).buildDiffAgainstLastImport({
+          clientId: body.clientId,
+          productId: body.productId,
+          platform: body.platform,
+          year: body.year,
+          isoWeek: body.isoWeek,
+          fetched: { ...fetched, records: filteredRecords },
+        })
+      : diff;
+
+    const campaigns = filteredRecords.map((rec) => {
       const ignoredByDefault = (rec.spend ?? 0) === 0;
       const existing = rec.platformCampaignId ? byExtId.get(rec.platformCampaignId) : null;
       return {
@@ -332,23 +375,20 @@ router.post("/imports/from-source/preview", async (req: Request, res: Response) 
         status: runStatus,
         finishedAt: new Date(),
         summary: {
-          fetched: fetched.records.length,
-          newCount: diff.newCampaigns.length,
-          updatedCount: diff.updatedCampaigns.length,
-          missingCount: diff.missingCampaigns.length,
-          baselineYear: diff.baselineYear,
-          baselineIsoWeek: diff.baselineIsoWeek,
-          totals: diff.totals,
+          fetched: filteredRecords.length,
+          newCount: filteredDiff.newCampaigns.length,
+          updatedCount: filteredDiff.updatedCampaigns.length,
+          missingCount: filteredDiff.missingCampaigns.length,
+          baselineYear: filteredDiff.baselineYear,
+          baselineIsoWeek: filteredDiff.baselineIsoWeek,
+          totals: filteredDiff.totals,
           imported: persisted?.imported ?? 0,
           unmappedSkipped: persisted?.skipped ?? 0,
           unmappedExtIds: persisted ? persisted.unmappedExtIds.slice(0, 50) : [],
-          // Snapshot of the full diff so /sync/historico can re-render the
-          // exact "o que veio de novo" sections (capped to 200 rows per
-          // section to keep summary jsonb bounded).
-          warnings: diff.warnings.slice(0, 50),
-          newCampaigns: diff.newCampaigns.slice(0, 200),
-          updatedCampaigns: diff.updatedCampaigns.slice(0, 200),
-          missingCampaigns: diff.missingCampaigns.slice(0, 200),
+          warnings: filteredDiff.warnings.slice(0, 50),
+          newCampaigns: filteredDiff.newCampaigns.slice(0, 200),
+          updatedCampaigns: filteredDiff.updatedCampaigns.slice(0, 200),
+          missingCampaigns: filteredDiff.missingCampaigns.slice(0, 200),
         },
       })
       .where(eq(syncRunsTable.id, run.id));
@@ -361,12 +401,12 @@ router.post("/imports/from-source/preview", async (req: Request, res: Response) 
       weekEnd: range.end,
       periodStart: range.start,
       periodEnd: range.end,
-      warnings: fetched.warnings,
+      warnings: filteredDiff.warnings,
       campaigns,
       existingProducts: products,
       existingObjectives: objectives,
       existingVehicles: vehicles,
-      diff,
+      diff: filteredDiff,
       syncRunId: run.id,
       persisted: persisted ? { imported: persisted.imported, skipped: persisted.skipped } : null,
     });
