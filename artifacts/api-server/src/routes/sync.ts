@@ -368,6 +368,7 @@ router.post("/imports/from-source/preview", async (req: Request, res: Response) 
       existingVehicles: vehicles,
       diff,
       syncRunId: run.id,
+      persisted: persisted ? { imported: persisted.imported, skipped: persisted.skipped } : null,
     });
   } catch (err) {
     const isToken = err instanceof TokenInvalidError;

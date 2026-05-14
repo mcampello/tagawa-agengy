@@ -12,7 +12,7 @@ import type { Client, Product, PreviewFromSourceResponse, SyncSettings } from "@
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, RefreshCw, AlertCircle, CheckCircle2, ChevronRight, History, Settings as SettingsIcon } from "lucide-react";
+import { Loader2, RefreshCw, AlertCircle, CheckCircle2, ChevronRight, History, Settings as SettingsIcon, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -199,7 +199,13 @@ export default function SyncPage() {
     },
     onSuccess: (data) => {
       setPreview(data);
-      toast({ title: "Sincronização aplicada", description: `Campanhas mapeadas foram importadas. ${data.diff.missingCampaigns.length > 0 ? "Algumas campanhas estão faltando." : ""}` });
+      const anyData = data as typeof data & { persisted?: { imported: number; skipped: number } | null };
+      const imported = anyData.persisted?.imported ?? 0;
+      const skipped = anyData.persisted?.skipped ?? 0;
+      let desc = `${imported} campanha(s) importada(s)`;
+      if (skipped > 0) desc += `, ${skipped} ignorada(s) por dados incompletos`;
+      if (data.diff.missingCampaigns.length > 0) desc += ". Algumas campanhas estão faltando.";
+      toast({ title: "Sincronização aplicada", description: desc });
     },
     onError: (err: unknown) => {
       const msg = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ?? (err as Error).message;
@@ -334,12 +340,19 @@ export default function SyncPage() {
 
         {preview && (
           <div className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <SummaryStat label="Novas" value={preview.diff.newCampaigns.length} tone="emerald" />
-              <SummaryStat label="Atualizadas" value={preview.diff.updatedCampaigns.length} tone="sky" />
-              <SummaryStat label="Faltantes" value={preview.diff.missingCampaigns.length} tone="amber" />
-              <SummaryStat label="Investimento" value={`R$ ${(totals?.spend ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} tone="default" />
-            </div>
+            {(() => {
+              const blockedCount = preview.campaigns.filter((c) => !c.existingCampaign).length;
+              const okCount = preview.campaigns.filter((c) => !!c.existingCampaign).length;
+              return (
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <SummaryStat label="Novas" value={preview.diff.newCampaigns.length} tone="emerald" />
+                  <SummaryStat label="Atualizadas" value={preview.diff.updatedCampaigns.length} tone="sky" />
+                  <SummaryStat label="Faltantes" value={preview.diff.missingCampaigns.length} tone="amber" />
+                  <SummaryStat label="OK para importar" value={okCount} tone="emerald" />
+                  <SummaryStat label="Bloqueadas" value={blockedCount} tone="locked" />
+                </div>
+              );
+            })()}
 
             {preview.warnings.length > 0 && (
               <div className="text-xs bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-3 text-[#92400E]">
@@ -414,10 +427,11 @@ export default function SyncPage() {
   );
 }
 
-function SummaryStat({ label, value, tone }: { label: string; value: string | number; tone: "emerald" | "sky" | "amber" | "default" }) {
+function SummaryStat({ label, value, tone }: { label: string; value: string | number; tone: "emerald" | "sky" | "amber" | "default" | "locked" }) {
   const toneClass = tone === "emerald" ? "bg-emerald-50 text-emerald-700"
     : tone === "sky" ? "bg-sky-50 text-sky-700"
     : tone === "amber" ? "bg-amber-50 text-amber-800"
+    : tone === "locked" ? "bg-slate-100 text-slate-500"
     : "bg-[var(--bg-hover)] text-[var(--fg-1)]";
   return (
     <div className={`rounded-lg p-3 ${toneClass}`}>
@@ -460,6 +474,7 @@ function DiffSection({ title, rows, kind }: { title: string; rows: DiffRow[]; ki
           <thead className="bg-[var(--bg-hover)]">
             <tr className="text-left">
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Campanha</th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)]">Status</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Investimento</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Impressões</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--fg-3)] text-right">Conversões</th>
@@ -473,6 +488,17 @@ function DiffSection({ title, rows, kind }: { title: string; rows: DiffRow[]; ki
                 <td className="px-4 py-3 text-sm">
                   <div className="font-mono text-xs text-[var(--fg-4)]">{r.platformCampaignId}</div>
                   <div className="truncate max-w-md">{r.campaignNameRaw}</div>
+                </td>
+                <td className="px-4 py-3">
+                  {kind === "updated" ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium">
+                      <CheckCircle2 className="w-3 h-3" />OK para importar
+                    </span>
+                  ) : kind === "new" ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium">
+                      <Lock className="w-3 h-3" />Bloqueada
+                    </span>
+                  ) : null}
                 </td>
                 <td className="px-4 py-3 text-right text-sm tabular-nums">R$ {r.spend.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 <td className="px-4 py-3 text-right text-sm tabular-nums">{r.impressions.toLocaleString("pt-BR")}</td>

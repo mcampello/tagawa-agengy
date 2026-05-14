@@ -7,6 +7,7 @@ import {
 } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import type { IngestionFetchResult } from "../ingestion/types";
+import { isCampaignComplete } from "../isCampaignComplete";
 
 export interface PersistResult {
   imported: number;
@@ -52,6 +53,14 @@ export async function persistAutoConfirm(opts: {
     if (!rec.platformCampaignId) { skipped++; continue; }
     const camp = knownByExtId.get(rec.platformCampaignId);
     if (!camp) {
+      skipped++;
+      unmappedExtIds.push(rec.platformCampaignId);
+      continue;
+    }
+    // Completeness guard (shared rule): only write campaigns that have all three
+    // required mapping fields. DB-stored campaigns always satisfy this by construction,
+    // but the check is made explicit here so both flows enforce the identical rule.
+    if (!isCampaignComplete({ productId: camp.productId, objectiveId: camp.objectiveId, vehicleId: camp.vehicleId })) {
       skipped++;
       unmappedExtIds.push(rec.platformCampaignId);
       continue;

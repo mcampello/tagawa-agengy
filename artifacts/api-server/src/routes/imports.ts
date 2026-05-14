@@ -21,6 +21,7 @@ import { and, eq, desc, inArray } from "drizzle-orm";
 import { requireAuth } from "../middlewares/requireAuth";
 import { getAnthropic, isAnthropicConfigured } from "@workspace/integrations-anthropic-ai";
 import { checkAndIncrementRate } from "../lib/rateLimit";
+import { isCampaignComplete } from "../lib/isCampaignComplete";
 
 const router: IRouter = Router();
 router.use(requireAuth);
@@ -355,6 +356,8 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
 
   type Conflict = { productId: string; productName: string; existingImportId: string };
 
+  let skippedIncomplete = 0;
+
   const result = await db.transaction(async (tx: Tx) => {
     // Resolve referenced existing campaigns and validate ownership.
     const existingIds = body.bindings
@@ -402,11 +405,16 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
     }
 
     // Validate referenced products / objectives / vehicles for new campaigns.
+    // Only include COMPLETE bindings (all three mapping fields present) in the
+    // ownership check. Incomplete bindings are silently skipped later — they must
+    // not be validated here or they could throw FORBIDDEN_* errors instead of
+    // being gracefully ignored.
     const newProductIds = new Set<string>();
     const newObjectiveIds = new Set<string>();
     const newVehicleIds = new Set<string>();
     for (const b of body.bindings) {
       if (b.ignored || !b.newCampaign) continue;
+      if (!isCampaignComplete(b.newCampaign)) continue;
       newProductIds.add(b.newCampaign.productId);
       newObjectiveIds.add(b.newCampaign.objectiveId);
       newVehicleIds.add(b.newCampaign.vehicleId);
@@ -469,6 +477,20 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
           ignored: false,
         });
       } else if (b.newCampaign) {
+        // Completeness guard: all three mapping fields must be present.
+        // Incomplete bindings are silently skipped — not written to DB.
+        if (!isCampaignComplete(b.newCampaign)) {
+          skippedIncomplete++;
+          resolved.push({
+            campaignNameRaw: b.campaignNameRaw,
+            platformCampaignId: b.platformCampaignId ?? null,
+            campaignId: "",
+            productId: "",
+            productName: "",
+            ignored: true,
+          });
+          continue;
+        }
         const [created] = await tx
           .insert(campaignsTable)
           .values({
@@ -501,6 +523,9 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
         });
       }
     }
+
+    // Count actual campaign bindings that will be written (non-ignored resolved entries).
+    const importedCampaigns = resolved.filter((r) => !r.ignored && r.campaignId).length;
 
     // Group records by productId to create one Import row per (product, week).
     const byProduct = new Map<string, { productId: string; productName: string; resolved: ResolvedBinding[] }>();
@@ -659,11 +684,11 @@ router.post("/imports/confirm", async (req: Request, res: Response) => {
       });
     }
 
-    return { conflict: false as const, results };
+    return { conflict: false as const, results, importedCampaigns };
   });
 
   if (result.conflict) { res.status(409).json(result); return; }
-  res.json({ results: result.results });
+  res.json({ results: result.results, imported: result.importedCampaigns, skipped: skippedIncomplete });
 });
 
 router.use((err: unknown, _req: Request, res: Response, next: (e?: unknown) => void) => {

@@ -18,10 +18,11 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, ArrowLeft, Upload, ChevronRight, CheckCircle2, AlertTriangle, Link2, Plus } from "lucide-react";
+import { Loader2, ArrowLeft, Upload, ChevronRight, CheckCircle2, AlertTriangle, Link2, Plus, Lock } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { createProduct, createObjective, createVehicle } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import { isCampaignComplete } from "@/lib/isCampaignComplete";
 
 const PLATFORMS: Platform[] = ["google", "meta", "tiktok"];
 const PLATFORM_LABEL: Record<Platform, string> = { google: "Google Ads", meta: "Meta Ads", tiktok: "TikTok Ads" };
@@ -429,15 +430,19 @@ export default function ClientImport() {
       if (!c.platformCampaignId) {
         return `A linha "${c.campaignNameRaw}" não tem ID nativo da plataforma. Reexporte o relatório com a coluna de ID ou ignore essa linha.`;
       }
-      if (r.mode === "new") {
-        if (!r.productId) return `Selecione o produto para "${c.campaignNameRaw}".`;
-        if (!r.objectiveId) return `Selecione o objetivo para "${c.campaignNameRaw}".`;
-        if (!r.vehicleId) return `Selecione o veículo para "${c.campaignNameRaw}".`;
+      // Incomplete rows (missing product/objective/vehicle) are silently skipped on the backend.
+      // Only validate name when all mapping fields are present for a new campaign.
+      if (r.mode === "new" && r.productId && r.objectiveId && r.vehicleId) {
         if (!r.name.trim()) return `Informe um nome para "${c.campaignNameRaw}".`;
       }
     }
     return null;
   };
+
+  function isRowComplete(r: RowState): boolean {
+    if (r.mode === "existing") return true;
+    return isCampaignComplete({ productId: r.productId, objectiveId: r.objectiveId, vehicleId: r.vehicleId });
+  }
 
   const submitConfirm = async (overwrite: boolean) => {
     if (!preview) return;
@@ -456,7 +461,11 @@ export default function ClientImport() {
         return;
       }
       const res = await confirmImport(payload);
-      toast({ title: "Importação concluída", description: `${res.results.length} importação(ões) registrada(s).` });
+      const resAny = res as typeof res & { imported?: number; skipped?: number };
+      const importedCount = resAny.imported ?? res.results.length;
+      const skippedCount = resAny.skipped ?? 0;
+      const skippedMsg = skippedCount > 0 ? `, ${skippedCount} ignorada(s) por dados incompletos` : "";
+      toast({ title: "Importação concluída", description: `${importedCount} campanha(s) importada(s)${skippedMsg}.` });
       navigate(`/clientes/${clientId}/produtos`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -700,6 +709,15 @@ export default function ClientImport() {
                             <AlertTriangle className="w-3 h-3 mr-1" />Sem ID nativo
                           </Badge>
                         )}
+                        {!r.ignored && isRowComplete(r) ? (
+                          <Badge className="text-[10px] border-transparent bg-emerald-50 text-emerald-700">
+                            <CheckCircle2 className="w-3 h-3 mr-1" />OK para importar
+                          </Badge>
+                        ) : !r.ignored ? (
+                          <Badge className="text-[10px] border-transparent bg-slate-100 text-slate-500">
+                            <Lock className="w-3 h-3 mr-1" />Bloqueada
+                          </Badge>
+                        ) : null}
                         {c.platformCampaignId && (
                           <span className="text-[10px] text-[var(--fg-4)] font-mono">ID: {c.platformCampaignId}</span>
                         )}
