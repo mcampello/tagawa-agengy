@@ -245,7 +245,7 @@ export default function SyncPage() {
         </Card>
       )}
 
-      <Card className="p-5 space-y-4 rounded-tl-[8px] rounded-tr-[8px] rounded-br-[8px] rounded-bl-[8px]">
+      <Card className="p-5 space-y-4">
         <h2 className="font-semibold text-lg">Pré-visualização sob demanda</h2>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
           <div>
