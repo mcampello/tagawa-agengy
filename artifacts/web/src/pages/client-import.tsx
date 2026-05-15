@@ -738,7 +738,7 @@ export default function ClientImport() {
                 </SelectContent>
               </Select>
               {/* Product */}
-              <Select value={filterProductId} onValueChange={setFilterProductId}>
+              <Select value={filterProductId || "__all__"} onValueChange={(v) => setFilterProductId(v === "__all__" ? "" : v)}>
                 <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Produto" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">Todos os produtos</SelectItem>
@@ -746,7 +746,7 @@ export default function ClientImport() {
                 </SelectContent>
               </Select>
               {/* Objective */}
-              <Select value={filterObjectiveId} onValueChange={setFilterObjectiveId}>
+              <Select value={filterObjectiveId || "__all__"} onValueChange={(v) => setFilterObjectiveId(v === "__all__" ? "" : v)}>
                 <SelectTrigger className="h-8 text-xs w-44"><SelectValue placeholder="Objetivo" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">Todos os objetivos</SelectItem>
@@ -754,7 +754,7 @@ export default function ClientImport() {
                 </SelectContent>
               </Select>
               {/* Vehicle */}
-              <Select value={filterVehicleId} onValueChange={setFilterVehicleId}>
+              <Select value={filterVehicleId || "__all__"} onValueChange={(v) => setFilterVehicleId(v === "__all__" ? "" : v)}>
                 <SelectTrigger className="h-8 text-xs w-40"><SelectValue placeholder="Veículo" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">Todos os veículos</SelectItem>
